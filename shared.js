@@ -9,7 +9,7 @@
     LAST_ACTION_AT: 'xtag_last_action_at_v1'
   };
 
-  const ACTION_COOLDOWN_MS = 5000;
+  const ACTION_COOLDOWN_MS = 2000;
 
   const DEFAULT_FOLLOW_SCAN = {
     myHandle: '',
