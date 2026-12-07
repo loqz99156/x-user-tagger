@@ -4,7 +4,16 @@
     USERS: 'xtag_users_v1',
     PRESETS: 'xtag_presets_v1',
     SETTINGS: 'xtag_settings_v1',
-    POSTS: 'xtag_posts_v1'
+    POSTS: 'xtag_posts_v1',
+    FOLLOW_SCAN: 'xtag_follow_scan_v1'
+  };
+
+  const DEFAULT_FOLLOW_SCAN = {
+    myHandle: '',
+    updatedAt: 0,
+    totalScanned: 0,
+    mutualCount: 0,
+    nonMutuals: []
   };
 
   const DEFAULT_SETTINGS = {
@@ -75,21 +84,23 @@
         users: {},
         presets: DEFAULT_PRESETS.slice(),
         settings: { ...DEFAULT_SETTINGS },
-        posts: {}
+        posts: {},
+        followScan: { ...DEFAULT_FOLLOW_SCAN }
       };
     }
 
     return new Promise((resolve) => {
       try {
         chrome.storage.local.get(
-          [STORAGE_KEYS.USERS, STORAGE_KEYS.PRESETS, STORAGE_KEYS.SETTINGS, STORAGE_KEYS.POSTS],
+          [STORAGE_KEYS.USERS, STORAGE_KEYS.PRESETS, STORAGE_KEYS.SETTINGS, STORAGE_KEYS.POSTS, STORAGE_KEYS.FOLLOW_SCAN],
           (res) => {
             if (chrome.runtime && chrome.runtime.lastError) {
               resolve({
                 users: {},
                 presets: DEFAULT_PRESETS.slice(),
                 settings: { ...DEFAULT_SETTINGS },
-                posts: {}
+                posts: {},
+                followScan: { ...DEFAULT_FOLLOW_SCAN }
               });
               return;
             }
@@ -137,7 +148,17 @@
             const posts = safeRes[STORAGE_KEYS.POSTS] && typeof safeRes[STORAGE_KEYS.POSTS] === 'object'
               ? safeRes[STORAGE_KEYS.POSTS]
               : {};
-            resolve({ users, presets, settings, posts });
+            const rawScan = safeRes[STORAGE_KEYS.FOLLOW_SCAN] && typeof safeRes[STORAGE_KEYS.FOLLOW_SCAN] === 'object'
+              ? safeRes[STORAGE_KEYS.FOLLOW_SCAN]
+              : {};
+            const followScan = {
+              myHandle: typeof rawScan.myHandle === 'string' ? rawScan.myHandle : '',
+              updatedAt: Number(rawScan.updatedAt) || 0,
+              totalScanned: Number(rawScan.totalScanned) || 0,
+              mutualCount: Number(rawScan.mutualCount) || 0,
+              nonMutuals: Array.isArray(rawScan.nonMutuals) ? rawScan.nonMutuals : []
+            };
+            resolve({ users, presets, settings, posts, followScan });
           }
         );
       } catch (_) {
@@ -145,7 +166,8 @@
           users: {},
           presets: DEFAULT_PRESETS.slice(),
           settings: { ...DEFAULT_SETTINGS },
-          posts: {}
+          posts: {},
+          followScan: { ...DEFAULT_FOLLOW_SCAN }
         });
       }
     });
@@ -203,10 +225,24 @@
     });
   }
 
+  async function saveFollowScan(followScan) {
+    if (!hasValidRuntime()) return false;
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.set({ [STORAGE_KEYS.FOLLOW_SCAN]: followScan }, () => {
+          resolve(!(chrome.runtime && chrome.runtime.lastError));
+        });
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
   global.XTagShared = {
     STORAGE_KEYS,
     DEFAULT_PRESETS,
     DEFAULT_SETTINGS,
+    DEFAULT_FOLLOW_SCAN,
     COLOR_PALETTE,
     normalizeHandle,
     escapeHtml,
@@ -215,6 +251,7 @@
     saveUsers,
     savePresets,
     saveSettings,
-    savePosts
+    savePosts,
+    saveFollowScan
   };
 })(typeof window !== 'undefined' ? window : globalThis);

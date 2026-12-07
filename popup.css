@@ -6,7 +6,7 @@
 
 html,
 body {
-  width: 380px;
+  width: 420px;
   height: 540px;
   overflow: hidden;
 }
@@ -613,6 +613,19 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.verified-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(29, 155, 240, 0.16);
+  color: #38bdf8;
+  border: 1px solid rgba(29, 155, 240, 0.4);
+  margin-left: 5px;
 }
 
 .blocked-pill {

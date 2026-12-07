@@ -2,6 +2,7 @@
 (function () {
   const {
     DEFAULT_PRESETS,
+    DEFAULT_FOLLOW_SCAN,
     COLOR_PALETTE,
     normalizeHandle,
     escapeHtml,
@@ -10,7 +11,8 @@
     saveUsers,
     savePresets,
     saveSettings,
-    savePosts
+    savePosts,
+    saveFollowScan
   } = window.XTagShared;
 
   let state = {
@@ -19,7 +21,8 @@
     settings: {
       blockedTags: []
     },
-    posts: {}
+    posts: {},
+    followScan: { ...DEFAULT_FOLLOW_SCAN }
   };
 
   let activeFilter = '__ALL__';
@@ -27,6 +30,8 @@
   let activePostFilter = '__ALL__';
   let postSearchQuery = '';
   let expandedPostAuthors = new Set();
+  let activeFollowFilter = 'all'; // 'all' | 'verified' | 'unverified'
+  let followSearchQuery = '';
   let selectedPresetColor = COLOR_PALETTE[0];
 
   const totalCountEl = document.getElementById('total-count');
@@ -36,6 +41,12 @@
   const postSearchInput = document.getElementById('post-search-input');
   const postFilterBar = document.getElementById('post-filter-bar');
   const postList = document.getElementById('post-list');
+  const followSummary = document.getElementById('follow-summary');
+  const openFollowingLink = document.getElementById('open-following-link');
+  const clearFollowBtn = document.getElementById('clear-follow-btn');
+  const followSearchInput = document.getElementById('follow-search-input');
+  const followFilterBar = document.getElementById('follow-filter-bar');
+  const followList = document.getElementById('follow-list');
   const officialSummary = document.getElementById('official-summary');
   const officialList = document.getElementById('official-list');
   const presetPalette = document.getElementById('preset-palette');
@@ -437,6 +448,102 @@
     renderPostsTab();
   });
 
+  function renderFollowTab() {
+    const scan = state.followScan || DEFAULT_FOLLOW_SCAN;
+    const myHandle = scan.myHandle || '';
+    openFollowingLink.href = myHandle
+      ? `https://x.com/${encodeURIComponent(myHandle)}/following`
+      : 'https://x.com/following';
+
+    const allNonMutuals = Array.isArray(scan.nonMutuals) ? scan.nonMutuals : [];
+    const verifiedList = allNonMutuals.filter((r) => r.verified);
+    const unverifiedList = allNonMutuals.filter((r) => !r.verified);
+
+    if (scan.totalScanned > 0) {
+      followSummary.textContent = `已扫 ${scan.totalScanned} · 互关 ${scan.mutualCount} · 未互关 ${allNonMutuals.length}`;
+    } else {
+      followSummary.textContent = '尚未扫描关注列表';
+    }
+
+    followFilterBar.innerHTML = `
+      <button type="button" class="filter-pill ${activeFollowFilter === 'all' ? 'is-active' : ''}" data-ff="all">
+        全部未互关 (${allNonMutuals.length})
+      </button>
+      <button type="button" class="filter-pill ${activeFollowFilter === 'verified' ? 'is-active' : ''}" data-ff="verified">
+        仅蓝V (${verifiedList.length})
+      </button>
+      <button type="button" class="filter-pill ${activeFollowFilter === 'unverified' ? 'is-active' : ''}" data-ff="unverified">
+        仅非蓝V (${unverifiedList.length})
+      </button>
+    `;
+
+    followFilterBar.querySelectorAll('.filter-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        activeFollowFilter = pill.dataset.ff;
+        renderFollowTab();
+      });
+    });
+
+    const q = followSearchQuery.trim().toLowerCase().replace(/^@/, '');
+    const filtered = allNonMutuals.filter((rec) => {
+      if (activeFollowFilter === 'verified' && !rec.verified) return false;
+      if (activeFollowFilter === 'unverified' && rec.verified) return false;
+      if (!q) return true;
+      const user = state.users[rec.handle];
+      const tags = (user && user.tags) || [];
+      return (rec.handle || '').toLowerCase().includes(q) ||
+        (rec.displayName || '').toLowerCase().includes(q) ||
+        tags.some((t) => t.label.toLowerCase().includes(q));
+    });
+
+    if (filtered.length === 0) {
+      followList.innerHTML = `
+        <div class="empty-state">
+          ${scan.totalScanned === 0
+            ? '点击右上角「去关注页扫描 ↗」打开你的 X 关注列表，<br/>向下滚动（或点底部「缓慢扫描」），未互关博主会自动汇总到这里。'
+            : '当前筛选条件下没有未互关博主。'}
+        </div>
+      `;
+      return;
+    }
+
+    followList.innerHTML = filtered.map((rec) => {
+      const user = state.users[rec.handle];
+      const tags = (user && user.tags) || [];
+      const tagsHtml = tags.map((t) => {
+        const color = t.color || '#3b82f6';
+        return `<span class="tag-pill" style="background:${hexToRgba(color, 0.2)};border-color:${hexToRgba(color, 0.5)};color:#f8fafc;">${escapeHtml(t.label)}</span>`;
+      }).join('');
+
+      return `
+        <div class="user-item">
+          <div class="user-item-top">
+            <a class="user-link" href="https://x.com/${encodeURIComponent(rec.handle)}" target="_blank" rel="noopener noreferrer">
+              <span class="user-name">${escapeHtml(rec.displayName || '@' + rec.handle)}${rec.verified ? '<span class="verified-pill">✓ 蓝V</span>' : ''}</span>
+              <span class="user-handle">@${escapeHtml(rec.handle)}</span>
+            </a>
+            <div class="user-actions">
+              <a class="icon-btn icon-btn-link" href="https://x.com/${encodeURIComponent(rec.handle)}" target="_blank" rel="noopener noreferrer" title="打开对方主页自行决定是否取关">主页 ↗</a>
+            </div>
+          </div>
+          ${tagsHtml ? `<div class="user-tags">${tagsHtml}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  followSearchInput.addEventListener('input', (e) => {
+    followSearchQuery = e.target.value || '';
+    renderFollowTab();
+  });
+
+  clearFollowBtn.addEventListener('click', async () => {
+    const myHandle = (state.followScan && state.followScan.myHandle) || '';
+    state.followScan = { ...DEFAULT_FOLLOW_SCAN, myHandle };
+    await saveFollowScan(state.followScan);
+    renderFollowTab();
+  });
+
   function renderOfficialTab() {
     const officialUsers = Object.values(state.users)
       .filter((u) => Boolean(u.officialBlocked))
@@ -712,6 +819,7 @@
     state = await loadState();
     renderUsersTab();
     renderPostsTab();
+    renderFollowTab();
     renderOfficialTab();
     renderPresetsTab();
 
@@ -720,6 +828,7 @@
       state = await loadState();
       renderUsersTab();
       renderPostsTab();
+      renderFollowTab();
       renderOfficialTab();
       renderPresetsTab();
     });

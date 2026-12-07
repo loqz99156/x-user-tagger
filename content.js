@@ -9,7 +9,8 @@
     loadState,
     saveUsers,
     savePresets,
-    savePosts
+    savePosts,
+    saveFollowScan
   } = window.XTagShared;
 
   const RESERVED_PATHS = new Set([
@@ -378,12 +379,347 @@
     document.querySelectorAll('[data-testid="UserCell"]').forEach((el) => {
       processContainer(el, 'cell');
     });
+
+    // 4. 在「正在关注 (/following)」页面同步互关检测；其他页面顺手记录当前登录用户名
+    if (isFollowingPage()) {
+      syncFollowingChecker();
+    } else {
+      if (followChecker.barEl || followChecker.records.size > 0) {
+        teardownFollowChecker();
+      }
+      const detected = detectMyHandle();
+      if (detected && (!state.followScan || state.followScan.myHandle !== detected)) {
+        state.followScan = {
+          ...(state.followScan || { updatedAt: 0, totalScanned: 0, mutualCount: 0, nonMutuals: [] }),
+          myHandle: detected
+        };
+        saveFollowScan(state.followScan);
+      }
+    }
   }
 
   function scheduleScan() {
     if (scanScheduled) return;
     scanScheduled = true;
     setTimeout(scanPage, 80);
+  }
+
+  // ---------- 正在关注页：互关 & 蓝V 检测（纯 DOM 读取，零私有接口） ----------
+  const followChecker = {
+    path: '',
+    records: new Map(), // handle -> { handle, displayName, followsBack, verified, isFollowing }
+    verifiedFilter: 'all', // 'all' | 'verified' | 'unverified'
+    onlyShowNonMutualOnPage: false,
+    autoScrollTimer: null,
+    noGrowthCount: 0,
+    lastScrollHeight: 0,
+    barEl: null,
+    modalCleanup: null,
+    lastSavedSig: ''
+  };
+
+  function detectMyHandle() {
+    const profileLink = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
+    if (profileLink) {
+      const href = profileLink.getAttribute('href') || '';
+      const m = href.match(/^\/([A-Za-z0-9_]{1,15})(?:\/)?$/);
+      if (m) return normalizeHandle(m[1]);
+    }
+    return (state.followScan && state.followScan.myHandle) || '';
+  }
+
+  function persistFollowScanSnapshot() {
+    const myHandle = detectMyHandle();
+    const allFollowing = Array.from(followChecker.records.values()).filter((r) => r.isFollowing);
+    const mutualCount = allFollowing.filter((r) => r.followsBack).length;
+    const nonMutuals = allFollowing
+      .filter((r) => !r.followsBack)
+      .map((r) => ({
+        handle: r.handle,
+        displayName: r.displayName,
+        verified: Boolean(r.verified)
+      }));
+
+    const sig = `${myHandle}|${allFollowing.length}|${mutualCount}|${nonMutuals.map((n) => `${n.handle}:${n.verified ? 1 : 0}`).join(',')}`;
+    if (sig === followChecker.lastSavedSig) return;
+    followChecker.lastSavedSig = sig;
+
+    const payload = {
+      myHandle,
+      updatedAt: Date.now(),
+      totalScanned: allFollowing.length,
+      mutualCount,
+      nonMutuals
+    };
+    state.followScan = payload;
+    saveFollowScan(payload);
+  }
+
+  function isFollowingPage() {
+    return /^\/[A-Za-z0-9_]{1,15}\/following\/?$/i.test(location.pathname);
+  }
+
+  function stopFollowAutoScroll() {
+    if (followChecker.autoScrollTimer) {
+      clearInterval(followChecker.autoScrollTimer);
+      followChecker.autoScrollTimer = null;
+      followChecker.noGrowthCount = 0;
+      renderFollowBar();
+    }
+  }
+
+  function closeFollowModal() {
+    if (followChecker.modalCleanup) {
+      followChecker.modalCleanup();
+      followChecker.modalCleanup = null;
+    }
+    document.querySelectorAll('.xtag-follow-modal, .xtag-follow-modal-backdrop').forEach((el) => el.remove());
+  }
+
+  function teardownFollowChecker() {
+    stopFollowAutoScroll();
+    closeFollowModal();
+    if (followChecker.barEl) {
+      followChecker.barEl.remove();
+      followChecker.barEl = null;
+    }
+    document.querySelectorAll('[data-testid="UserCell"].xtag-follow-filtered').forEach((el) => {
+      el.classList.remove('xtag-follow-filtered');
+    });
+    followChecker.path = '';
+    followChecker.records.clear();
+    followChecker.onlyShowNonMutualOnPage = false;
+  }
+
+  function getFilteredNonMutuals() {
+    const list = [];
+    followChecker.records.forEach((rec) => {
+      if (!rec.isFollowing || rec.followsBack) return;
+      if (followChecker.verifiedFilter === 'verified' && !rec.verified) return;
+      if (followChecker.verifiedFilter === 'unverified' && rec.verified) return;
+      list.push(rec);
+    });
+    return list;
+  }
+
+  function scanFollowingCells() {
+    const primary = document.querySelector('main [data-testid="primaryColumn"]');
+    if (!primary) return;
+
+    const cells = primary.querySelectorAll('[data-testid="UserCell"]');
+    cells.forEach((cell) => {
+      const ext = extractHandleFromContainer(cell);
+      if (!ext || !ext.handle) return;
+      const handle = ext.handle;
+      const displayName = extractDisplayName(cell, handle);
+      const followsBack = Boolean(cell.querySelector('[data-testid="userFollowIndicator"]'));
+      const verified = Boolean(
+        cell.querySelector('[data-testid="icon-verified"], svg[aria-label*="Verified"], svg[aria-label*="认证"]')
+      );
+      const isFollowing = Boolean(cell.querySelector('[data-testid$="-unfollow"]'));
+
+      followChecker.records.set(handle, {
+        handle,
+        displayName,
+        followsBack,
+        verified,
+        isFollowing
+      });
+
+      // 按当前开关过滤当前页面列表
+      let shouldHide = false;
+      if (followChecker.onlyShowNonMutualOnPage) {
+        if (!isFollowing || followsBack) {
+          shouldHide = true;
+        } else if (followChecker.verifiedFilter === 'verified' && !verified) {
+          shouldHide = true;
+        } else if (followChecker.verifiedFilter === 'unverified' && verified) {
+          shouldHide = true;
+        }
+      }
+      cell.classList.toggle('xtag-follow-filtered', shouldHide);
+    });
+  }
+
+  function openFollowModal() {
+    closeFollowModal();
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'xtag-follow-modal-backdrop';
+    const modal = document.createElement('div');
+    modal.className = `xtag-follow-modal ${isDarkTheme() ? 'xtag-theme-dark' : 'xtag-theme-light'}`;
+
+    const renderModal = () => {
+      const allFollowing = Array.from(followChecker.records.values()).filter((r) => r.isFollowing);
+      const allNonMutual = allFollowing.filter((r) => !r.followsBack);
+      const vNonMutual = allNonMutual.filter((r) => r.verified);
+      const nonVNonMutual = allNonMutual.filter((r) => !r.verified);
+      const shown = getFilteredNonMutuals();
+
+      modal.innerHTML = `
+        <div class="xtag-fm-head">
+          <div class="xtag-fm-title-row">
+            <span class="xtag-fm-title">未互关名单（共 ${shown.length} 人）</span>
+            <button type="button" class="xtag-pop-close js-fm-close">×</button>
+          </div>
+          <div class="xtag-fm-sub">已扫描 ${allFollowing.length} 位关注中博主 · 点「主页 ↗」可自行决定是否取关</div>
+          <div class="xtag-fm-filters">
+            <button type="button" class="xtag-follow-pill js-fm-filter ${followChecker.verifiedFilter === 'all' ? 'is-active' : ''}" data-vf="all">全部未互关 (${allNonMutual.length})</button>
+            <button type="button" class="xtag-follow-pill js-fm-filter ${followChecker.verifiedFilter === 'verified' ? 'is-active' : ''}" data-vf="verified">仅蓝V (${vNonMutual.length})</button>
+            <button type="button" class="xtag-follow-pill js-fm-filter ${followChecker.verifiedFilter === 'unverified' ? 'is-active' : ''}" data-vf="unverified">仅非蓝V (${nonVNonMutual.length})</button>
+          </div>
+        </div>
+        <div class="xtag-fm-list">
+          ${shown.length === 0 ? '<div style="text-align:center;opacity:0.6;padding:36px 12px;">当前筛选下暂无未互关博主（可继续向下滚动扫描更多）</div>' : shown.map((rec) => {
+            const tagged = state.users[rec.handle];
+            const tagsHtml = tagged && Array.isArray(tagged.tags) && tagged.tags.length > 0
+              ? `<div class="xtag-fm-tags">${tagged.tags.map((t) => `<span class="xtag-badge" style="background:${hexToRgba(t.color || '#3b82f6', 0.2)};border-color:${hexToRgba(t.color || '#3b82f6', 0.5)};color:${isDarkTheme() ? '#f8fafc' : (t.color || '#3b82f6')};cursor:default;">${escapeHtml(t.label)}</span>`).join('')}</div>`
+              : '';
+            return `
+              <div class="xtag-fm-item">
+                <div class="xtag-fm-user">
+                  <div class="xtag-fm-name-row">
+                    <span>${escapeHtml(rec.displayName)}</span>
+                    ${rec.verified ? '<span class="xtag-fm-v">✓ 蓝V</span>' : ''}
+                  </div>
+                  <div class="xtag-fm-handle">@${escapeHtml(rec.handle)}</div>
+                  ${tagsHtml}
+                </div>
+                <a class="xtag-fm-open" href="https://x.com/${encodeURIComponent(rec.handle)}" target="_blank" rel="noopener noreferrer">主页 ↗</a>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      modal.querySelector('.js-fm-close').addEventListener('click', closeFollowModal);
+      modal.querySelectorAll('.js-fm-filter').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          followChecker.verifiedFilter = btn.dataset.vf;
+          scanFollowingCells();
+          renderFollowBar();
+          renderModal();
+        });
+      });
+    };
+
+    renderModal();
+    document.body.appendChild(backdrop);
+    document.body.appendChild(modal);
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closeFollowModal();
+    };
+    backdrop.addEventListener('click', closeFollowModal);
+    document.addEventListener('keydown', onKeyDown);
+
+    followChecker.modalCleanup = () => {
+      document.removeEventListener('keydown', onKeyDown);
+      backdrop.remove();
+      modal.remove();
+    };
+  }
+
+  function renderFollowBar() {
+    if (!followChecker.barEl) return;
+
+    const allFollowing = Array.from(followChecker.records.values()).filter((r) => r.isFollowing);
+    const mutualCount = allFollowing.filter((r) => r.followsBack).length;
+    const nonMutualShown = getFilteredNonMutuals();
+    const isRunning = Boolean(followChecker.autoScrollTimer);
+
+    const sig = `${allFollowing.length}|${mutualCount}|${nonMutualShown.length}|${followChecker.verifiedFilter}|${followChecker.onlyShowNonMutualOnPage ? 1 : 0}|${isRunning ? 1 : 0}|${isDarkTheme() ? 1 : 0}`;
+    if (followChecker.barEl.dataset.xtagBarSig === sig) return;
+    followChecker.barEl.dataset.xtagBarSig = sig;
+    followChecker.barEl.className = `xtag-follow-bar ${isDarkTheme() ? 'xtag-theme-dark' : 'xtag-theme-light'}`;
+
+    followChecker.barEl.innerHTML = `
+      <div class="xtag-follow-stats">
+        <span>互关检测</span>
+        <span class="xtag-follow-sep">|</span>
+        <span>已扫 ${allFollowing.length}</span>
+        <span>互关 ${mutualCount}</span>
+        <span>未互关 <b>${nonMutualShown.length}</b></span>
+      </div>
+      <div class="xtag-follow-controls">
+        <button type="button" class="xtag-follow-pill js-vf-btn ${followChecker.verifiedFilter === 'all' ? 'is-active' : ''}" data-vf="all">全部</button>
+        <button type="button" class="xtag-follow-pill js-vf-btn ${followChecker.verifiedFilter === 'verified' ? 'is-active' : ''}" data-vf="verified">仅蓝V</button>
+        <button type="button" class="xtag-follow-pill js-vf-btn ${followChecker.verifiedFilter === 'unverified' ? 'is-active' : ''}" data-vf="unverified">仅非蓝V</button>
+        <button type="button" class="xtag-follow-pill js-only-nonmutual ${followChecker.onlyShowNonMutualOnPage ? 'is-active' : ''}" title="直接在当前列表隐藏已互关的人，方便逐个手动取关">${followChecker.onlyShowNonMutualOnPage ? '✓ 仅看未互关' : '仅看未互关'}</button>
+        <button type="button" class="xtag-follow-pill js-auto-scroll ${isRunning ? 'is-running' : ''}" title="温和缓慢向下滚动以加载更多关注">${isRunning ? '停止滚动' : '缓慢扫描'}</button>
+        <button type="button" class="xtag-follow-pill js-open-modal">查看名单 (${nonMutualShown.length})</button>
+      </div>
+    `;
+
+    followChecker.barEl.querySelectorAll('.js-vf-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        followChecker.verifiedFilter = btn.dataset.vf;
+        scanFollowingCells();
+        renderFollowBar();
+      });
+    });
+
+    followChecker.barEl.querySelector('.js-only-nonmutual').addEventListener('click', () => {
+      followChecker.onlyShowNonMutualOnPage = !followChecker.onlyShowNonMutualOnPage;
+      scanFollowingCells();
+      renderFollowBar();
+    });
+
+    followChecker.barEl.querySelector('.js-auto-scroll').addEventListener('click', () => {
+      if (followChecker.autoScrollTimer) {
+        stopFollowAutoScroll();
+        return;
+      }
+      followChecker.noGrowthCount = 0;
+      followChecker.lastScrollHeight = document.documentElement.scrollHeight;
+      followChecker.autoScrollTimer = setInterval(() => {
+        if (!isFollowingPage()) {
+          stopFollowAutoScroll();
+          return;
+        }
+        window.scrollBy({ top: 520, behavior: 'smooth' });
+        scanFollowingCells();
+        renderFollowBar();
+        const curHeight = document.documentElement.scrollHeight;
+        if (window.innerHeight + window.scrollY >= curHeight - 40 && curHeight === followChecker.lastScrollHeight) {
+          followChecker.noGrowthCount++;
+          if (followChecker.noGrowthCount >= 3) {
+            stopFollowAutoScroll();
+            showToast(`扫描完成，共发现 ${getFilteredNonMutuals().length} 位未互关博主`);
+          }
+        } else {
+          followChecker.noGrowthCount = 0;
+          followChecker.lastScrollHeight = curHeight;
+        }
+      }, 900);
+      renderFollowBar();
+    });
+
+    followChecker.barEl.querySelector('.js-open-modal').addEventListener('click', openFollowModal);
+  }
+
+  function syncFollowingChecker() {
+    if (!isFollowingPage()) {
+      if (followChecker.barEl || followChecker.records.size > 0) {
+        teardownFollowChecker();
+      }
+      return;
+    }
+
+    if (followChecker.path !== location.pathname) {
+      teardownFollowChecker();
+      followChecker.path = location.pathname;
+    }
+
+    if (!followChecker.barEl) {
+      followChecker.barEl = document.createElement('div');
+      followChecker.barEl.className = 'xtag-follow-bar';
+      document.body.appendChild(followChecker.barEl);
+    }
+
+    scanFollowingCells();
+    persistFollowScanSnapshot();
+    renderFollowBar();
   }
 
   function showToast(message) {
@@ -870,7 +1206,7 @@
       if (!node || node.nodeType !== 1) return false;
       const cls = node.className;
       if (typeof cls === 'string' && cls.includes('xtag-')) return true;
-      return Boolean(node.closest && node.closest('.xtag-inline-wrap, .xtag-popover, .xtag-popover-backdrop'));
+      return Boolean(node.closest && node.closest('.xtag-inline-wrap, .xtag-popover, .xtag-popover-backdrop, .xtag-follow-bar, .xtag-follow-modal, .xtag-follow-modal-backdrop'));
     };
 
     const observer = new MutationObserver((mutations) => {

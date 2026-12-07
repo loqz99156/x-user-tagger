@@ -15,6 +15,7 @@
     <nav class="tabs">
       <button type="button" class="tab-btn is-active" data-tab="users">已标记</button>
       <button type="button" class="tab-btn" data-tab="posts">文章</button>
+      <button type="button" class="tab-btn" data-tab="follow">互关</button>
       <button type="button" class="tab-btn" data-tab="official">官方拉黑</button>
       <button type="button" class="tab-btn" data-tab="presets">标签管理</button>
       <button type="button" class="tab-btn" data-tab="backup">备份</button>
@@ -44,7 +45,25 @@
       <div class="user-list panel-scroll" id="post-list"></div>
     </section>
 
-    <!-- Tab 3: 官方拉黑 -->
+    <!-- Tab 3: 互关检测 -->
+    <section class="tab-panel tab-panel-fixed" id="tab-follow">
+      <div class="panel-top">
+        <div class="official-toolbar">
+          <span class="official-summary" id="follow-summary">尚未扫描关注列表</span>
+          <div class="user-actions">
+            <a class="header-link" id="open-following-link" href="https://x.com/following" target="_blank" rel="noopener noreferrer">去关注页扫描 ↗</a>
+            <button type="button" class="icon-btn is-danger" id="clear-follow-btn" title="清空当前扫描结果">清空</button>
+          </div>
+        </div>
+        <div class="search-bar" style="margin-top:8px;">
+          <input type="text" id="follow-search-input" placeholder="搜索未互关 @用户名、昵称或标签..." />
+        </div>
+        <div class="filter-bar" id="follow-filter-bar"></div>
+      </div>
+      <div class="user-list panel-scroll" id="follow-list"></div>
+    </section>
+
+    <!-- Tab 4: 官方拉黑 -->
     <section class="tab-panel tab-panel-fixed" id="tab-official">
       <div class="panel-top">
         <div class="official-toolbar">
