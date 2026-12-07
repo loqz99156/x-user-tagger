@@ -1,0 +1,133 @@
+// 共享数据模型、默认预设与存储工具（供 content.js 与 popup.js 共用）
+(function (global) {
+  const STORAGE_KEYS = {
+    USERS: 'xtag_users_v1',
+    PRESETS: 'xtag_presets_v1',
+    SETTINGS: 'xtag_settings_v1'
+  };
+
+  const DEFAULT_SETTINGS = {
+    blockedTags: [],
+    hideMode: 'collapse' // 'collapse' | 'hide'
+  };
+
+  const DEFAULT_PRESETS = [
+    { id: 'preset_quality', label: '优质博主', color: '#10b981' },
+    { id: 'preset_insight', label: '干货输出', color: '#3b82f6' },
+    { id: 'preset_nonsense', label: '胡说八道', color: '#ef4444' },
+    { id: 'preset_spam', label: '营销号', color: '#f59e0b' },
+    { id: 'preset_repost', label: '搬运', color: '#14b8a6' },
+    { id: 'preset_toxic', label: '情绪输出', color: '#8b5cf6' }
+  ];
+
+  const COLOR_PALETTE = [
+    '#ef4444', // 警示红
+    '#f97316', // 橘橙
+    '#f59e0b', // 琥珀黄
+    '#84cc16', // 青柠绿
+    '#10b981', // 翠绿
+    '#14b8a6', // 青色
+    '#06b6d4', // 天青
+    '#3b82f6', // 钴蓝
+    '#6366f1', // 靛蓝
+    '#8b5cf6', // 紫罗兰
+    '#ec4899', // 玫红
+    '#64748b'  // 灰蓝
+  ];
+
+  function normalizeHandle(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw.trim().replace(/^@+/, '').toLowerCase();
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = (hex || '#64748b').replace('#', '');
+    const full = clean.length === 3
+      ? clean.split('').map(c => c + c).join('')
+      : clean.padEnd(6, '0').slice(0, 6);
+    const num = parseInt(full, 16);
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  async function loadState() {
+    return new Promise((resolve) => {
+      chrome.storage.local.get(
+        [STORAGE_KEYS.USERS, STORAGE_KEYS.PRESETS, STORAGE_KEYS.SETTINGS],
+        (res) => {
+          const users = res[STORAGE_KEYS.USERS] && typeof res[STORAGE_KEYS.USERS] === 'object'
+            ? res[STORAGE_KEYS.USERS]
+            : {};
+          let presets = Array.isArray(res[STORAGE_KEYS.PRESETS]) && res[STORAGE_KEYS.PRESETS].length > 0
+            ? res[STORAGE_KEYS.PRESETS].flatMap((p) => {
+                if (p && p.id === 'preset_watch') {
+                  return [];
+                }
+                if (p && p.id === 'preset_nonsense' && p.label === '胡说八道博主') {
+                  return [{ ...p, label: '胡说八道' }];
+                }
+                if (p && p.id === 'preset_spam' && p.label === '营销号/搬运') {
+                  return [
+                    { ...p, label: '营销号' },
+                    { id: 'preset_repost', label: '搬运', color: '#14b8a6' }
+                  ];
+                }
+                return [p];
+              })
+            : DEFAULT_PRESETS.slice();
+          const rawSettings = res[STORAGE_KEYS.SETTINGS] && typeof res[STORAGE_KEYS.SETTINGS] === 'object'
+            ? res[STORAGE_KEYS.SETTINGS]
+            : {};
+          const settings = {
+            blockedTags: Array.isArray(rawSettings.blockedTags) ? rawSettings.blockedTags : [],
+            hideMode: rawSettings.hideMode === 'hide' ? 'hide' : 'collapse'
+          };
+          resolve({ users, presets, settings });
+        }
+      );
+    });
+  }
+
+  async function saveUsers(users) {
+    return new Promise((resolve) => {
+      chrome.storage.local.set({ [STORAGE_KEYS.USERS]: users }, resolve);
+    });
+  }
+
+  async function savePresets(presets) {
+    return new Promise((resolve) => {
+      chrome.storage.local.set({ [STORAGE_KEYS.PRESETS]: presets }, resolve);
+    });
+  }
+
+  async function saveSettings(settings) {
+    return new Promise((resolve) => {
+      chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: settings }, resolve);
+    });
+  }
+
+  global.XTagShared = {
+    STORAGE_KEYS,
+    DEFAULT_PRESETS,
+    DEFAULT_SETTINGS,
+    COLOR_PALETTE,
+    normalizeHandle,
+    escapeHtml,
+    hexToRgba,
+    loadState,
+    saveUsers,
+    savePresets,
+    saveSettings
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

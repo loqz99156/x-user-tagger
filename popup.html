@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X 博主评价与标签助手</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-title">
+      <h1>X 博主标签助手</h1>
+      <span class="badge-count" id="total-count">0 位博主</span>
+    </div>
+    <nav class="tabs">
+      <button type="button" class="tab-btn is-active" data-tab="users">已标记</button>
+      <button type="button" class="tab-btn" data-tab="official">官方拉黑</button>
+      <button type="button" class="tab-btn" data-tab="presets">标签管理</button>
+      <button type="button" class="tab-btn" data-tab="backup">备份</button>
+    </nav>
+  </header>
+
+  <main class="main">
+    <!-- Tab 1: 已标记博主 -->
+    <section class="tab-panel is-active" id="tab-users">
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="搜索 @用户名、昵称、标签或备注..." />
+      </div>
+      <div class="filter-bar" id="filter-bar"></div>
+      <div class="user-list" id="user-list"></div>
+    </section>
+
+    <!-- Tab 2: 官方拉黑 -->
+    <section class="tab-panel" id="tab-official">
+      <div class="official-toolbar">
+        <span class="official-summary" id="official-summary">已记录 0 位官方拉黑博主</span>
+        <a class="header-link" href="https://x.com/settings/blocked/all" target="_blank" rel="noopener noreferrer">X 官方黑名单 ↗</a>
+      </div>
+      <div class="user-list" id="official-list"></div>
+    </section>
+
+    <!-- Tab 3: 常用标签 -->
+    <section class="tab-panel" id="tab-presets">
+      <div class="card">
+        <div class="card-title">按标签屏蔽设置</div>
+        <p class="card-desc">开启下方任意标签的「屏蔽」后，带该标签博主的推文将自动隐藏或折叠。</p>
+        <div class="mode-switch" id="hide-mode-switch">
+          <button type="button" class="mode-btn" data-mode="collapse">折叠为提示条（可临时查看）</button>
+          <button type="button" class="mode-btn" data-mode="hide">彻底隐藏</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">新增标签</div>
+        <div class="preset-form">
+          <input type="text" id="new-preset-label" placeholder="如：深度科普 / 搬运号" maxlength="20" />
+          <button type="button" class="btn btn-primary" id="add-preset-btn">添加</button>
+        </div>
+        <div class="palette" id="preset-palette"></div>
+      </div>
+      <div class="preset-list" id="preset-list"></div>
+      <div class="preset-footer">
+        <button type="button" class="btn btn-ghost" id="reset-presets-btn">恢复默认标签</button>
+      </div>
+    </section>
+
+    <!-- Tab 3: 备份同步 -->
+    <section class="tab-panel" id="tab-backup">
+      <div class="card">
+        <div class="card-title">数据导出</div>
+        <p class="card-desc">将你标记的所有博主、备注与常用标签导出为 JSON 文件，方便换设备或定期备份。</p>
+        <button type="button" class="btn btn-primary full-width" id="export-btn">导出 JSON 备份文件</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">数据导入</div>
+        <p class="card-desc">选择之前导出的 JSON 文件，自动与现有数据合并（同用户名以导入文件为准）。</p>
+        <input type="file" id="import-file" accept=".json,application/json" hidden />
+        <button type="button" class="btn btn-secondary full-width" id="import-btn">选择 JSON 文件导入</button>
+        <div class="status-msg" id="backup-status"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">使用提示</div>
+        <p class="card-desc">打开 x.com 刷推时，点击任意推文时间右侧的「+ 标签」按钮，即可快速打标、写备注或屏蔽该博主。</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

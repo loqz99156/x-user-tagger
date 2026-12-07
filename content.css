@@ -1,0 +1,484 @@
+/* X 博主评价与标签助手 - 页面注入样式 */
+
+.xtag-inline-wrap {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+  line-height: 1;
+  flex-shrink: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.xtag-inline-wrap.xtag-pos-caret {
+  margin-left: 8px;
+  margin-right: 6px;
+  align-self: center;
+}
+
+.xtag-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.12s ease, filter 0.12s ease;
+  user-select: none;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xtag-badge:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.xtag-badge-note-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.xtag-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px dashed rgba(113, 118, 123, 0.45);
+  background: transparent;
+  color: rgb(113, 118, 123);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+article[data-testid="tweet"]:hover .xtag-add-btn,
+[data-testid="UserCell"]:hover .xtag-add-btn,
+[data-testid="UserName"] .xtag-add-btn,
+.xtag-add-btn:hover,
+.xtag-add-btn:focus {
+  opacity: 1;
+}
+
+.xtag-add-btn:hover {
+  background: rgba(29, 155, 240, 0.12);
+  border-color: rgba(29, 155, 240, 0.65);
+  color: rgb(29, 155, 240);
+}
+
+/* 按博主屏蔽：彻底隐藏推文与用户推荐卡片 */
+article[data-testid="tweet"].xtag-tweet-hidden,
+[data-testid="UserCell"].xtag-cell-hidden {
+  display: none !important;
+}
+
+/* 折叠模式下弱化用户列表卡片 */
+[data-testid="UserCell"].xtag-cell-muted {
+  opacity: 0.35;
+  transition: opacity 0.2s ease;
+}
+
+[data-testid="UserCell"].xtag-cell-muted:hover {
+  opacity: 0.9;
+}
+
+/* 按标签折叠推文为极简提示条 */
+article[data-testid="tweet"].xtag-tweet-collapsed:not(.xtag-tweet-revealed) > :not(.xtag-collapse-bar) {
+  display: none !important;
+}
+
+.xtag-collapse-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgb(113, 118, 123);
+  background: rgba(128, 128, 128, 0.08);
+  border-radius: 10px;
+  margin: 4px 12px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.xtag-collapse-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.xtag-collapse-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.32);
+}
+
+.xtag-collapse-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.xtag-collapse-btn {
+  border: 1px solid rgba(113, 118, 123, 0.35);
+  background: transparent;
+  color: inherit;
+  border-radius: 9999px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.xtag-collapse-btn:hover {
+  background: rgba(29, 155, 240, 0.12);
+  border-color: rgba(29, 155, 240, 0.55);
+  color: #1d9bf0;
+}
+
+/* 悬浮评价弹窗 */
+.xtag-popover-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  background: transparent;
+}
+
+.xtag-popover {
+  position: fixed;
+  z-index: 99999;
+  width: 332px;
+  max-width: calc(100vw - 24px);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(128, 128, 128, 0.22);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+.xtag-popover.xtag-theme-dark {
+  background: #16181c;
+  color: #e7e9ea;
+}
+
+.xtag-popover.xtag-theme-light {
+  background: #ffffff;
+  color: #0f1419;
+}
+
+.xtag-popover * {
+  box-sizing: border-box;
+}
+
+.xtag-pop-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.xtag-pop-user {
+  min-width: 0;
+}
+
+.xtag-pop-name {
+  font-weight: 700;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xtag-pop-handle {
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.xtag-pop-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.xtag-pop-close:hover {
+  opacity: 1;
+  background: rgba(128, 128, 128, 0.18);
+}
+
+.xtag-pop-section {
+  margin-bottom: 12px;
+}
+
+.xtag-pop-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.78;
+  margin-bottom: 6px;
+}
+
+.xtag-preset-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.xtag-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: transparent;
+  color: inherit;
+  transition: all 0.12s ease;
+}
+
+.xtag-preset-chip:hover {
+  border-color: currentColor;
+}
+
+.xtag-preset-chip.is-selected {
+  color: #ffffff;
+}
+
+.xtag-color-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.xtag-custom-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.xtag-input,
+.xtag-textarea {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: transparent;
+  color: inherit;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  font-family: inherit;
+  outline: none;
+}
+
+.xtag-input:focus,
+.xtag-textarea:focus {
+  border-color: #1d9bf0;
+}
+
+.xtag-textarea {
+  resize: vertical;
+  min-height: 54px;
+}
+
+.xtag-palette {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+.xtag-swatch {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: transform 0.1s ease;
+}
+
+.xtag-swatch:hover {
+  transform: scale(1.12);
+}
+
+.xtag-swatch.is-active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #1d9bf0;
+}
+
+.xtag-options-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.xtag-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.xtag-checkbox-row input {
+  cursor: pointer;
+  accent-color: #1d9bf0;
+}
+
+.xtag-checkbox-danger {
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.xtag-checkbox-danger input {
+  accent-color: #ef4444;
+}
+
+.xtag-pop-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.xtag-pop-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.xtag-btn {
+  border-radius: 9999px;
+  padding: 5px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: filter 0.12s ease, background-color 0.12s ease;
+}
+
+.xtag-btn-primary {
+  background: #1d9bf0;
+  color: #ffffff;
+}
+
+.xtag-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.xtag-btn-secondary {
+  background: rgba(128, 128, 128, 0.16);
+  color: inherit;
+}
+
+.xtag-btn-secondary:hover {
+  background: rgba(128, 128, 128, 0.26);
+}
+
+.xtag-btn-danger {
+  background: transparent;
+  color: #ef4444;
+  padding: 5px 8px;
+}
+
+.xtag-btn-danger:hover {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.xtag-btn-official-block {
+  width: 100%;
+  margin-top: 2px;
+  border-radius: 9px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.xtag-btn-official-block:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+}
+
+.xtag-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 100000;
+  background: #0f1419;
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  padding: 9px 16px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.xtag-toast.is-visible {
+  opacity: 1;
+}
+
+.xtag-btn-sm {
+  padding: 5px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
