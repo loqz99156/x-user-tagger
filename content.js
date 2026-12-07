@@ -804,7 +804,18 @@
 
     const unfollowBtn = await waitForElement(() => {
       const primary = document.querySelector('main [data-testid="primaryColumn"]') || document;
-      return primary.querySelector('[data-testid$="-unfollow"]');
+      const candidates = primary.querySelectorAll('button[data-testid$="-unfollow"], [role="button"][data-testid$="-unfollow"]');
+      for (const btn of candidates) {
+        if (btn.closest('article, [data-testid="UserCell"]')) continue;
+        const tid = btn.getAttribute('data-testid') || '';
+        if (!/^\d+-unfollow$/.test(tid)) continue;
+        const label = `${btn.getAttribute('aria-label') || ''} ${btn.textContent || ''}`.trim();
+        if (/(订阅|Subscribe|Premium|超级关注)/i.test(label)) continue;
+        if (/(正在关注|Following)/i.test(label)) {
+          return btn;
+        }
+      }
+      return null;
     }, 12000);
 
     const closeCurrentTab = () => {
@@ -824,10 +835,14 @@
     }
 
     unfollowBtn.click();
-    const confirmBtn = await waitForElement(
-      () => document.querySelector('[data-testid="confirmationSheetConfirm"]'),
-      5000
-    );
+    const confirmBtn = await waitForElement(() => {
+      const btn = document.querySelector('[data-testid="confirmationSheetConfirm"]');
+      if (!btn) return null;
+      const txt = (btn.textContent || '').trim();
+      if (/(订阅|Subscribe|升级|Upgrade|Premium)/i.test(txt)) return null;
+      if (/(取消关注|Unfollow)/i.test(txt)) return btn;
+      return null;
+    }, 5000);
     if (confirmBtn) {
       confirmBtn.click();
       await removeHandleFromFollowScan(pageHandle);
