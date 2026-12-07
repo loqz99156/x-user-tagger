@@ -528,10 +528,17 @@
     followChecker.onlyShowNonMutualOnPage = false;
   }
 
+  function getIgnoredHandleSet() {
+    const arr = (state.followScan && state.followScan.ignoredHandles) || [];
+    return new Set(arr.map((h) => normalizeHandle(h)));
+  }
+
   function getFilteredNonMutuals() {
+    const ignoredSet = getIgnoredHandleSet();
     const list = [];
     followChecker.records.forEach((rec) => {
       if (!rec.isFollowing || rec.followsBack) return;
+      if (ignoredSet.has(normalizeHandle(rec.handle))) return;
       if (followChecker.verifiedFilter === 'verified' && !rec.verified) return;
       if (followChecker.verifiedFilter === 'unverified' && rec.verified) return;
       list.push(rec);
@@ -563,10 +570,11 @@
         isFollowing
       });
 
-      // 按当前开关过滤当前页面列表
+      // 按当前开关过滤当前页面列表（已被忽略的博主同样视为无需处理）
+      const isIgnored = getIgnoredHandleSet().has(handle);
       let shouldHide = false;
       if (followChecker.onlyShowNonMutualOnPage) {
-        if (!isFollowing || followsBack) {
+        if (!isFollowing || followsBack || isIgnored) {
           shouldHide = true;
         } else if (followChecker.verifiedFilter === 'verified' && !verified) {
           shouldHide = true;
@@ -1466,6 +1474,13 @@
       if (changes[STORAGE_KEYS.POSTS]) {
         state.posts = changes[STORAGE_KEYS.POSTS].newValue || {};
         scheduleScan();
+      }
+      if (changes[STORAGE_KEYS.FOLLOW_SCAN]) {
+        state.followScan = changes[STORAGE_KEYS.FOLLOW_SCAN].newValue || state.followScan;
+        if (isFollowingPage()) {
+          scanFollowingCells();
+          renderFollowBar();
+        }
       }
     });
   }

@@ -629,8 +629,12 @@
   });
 
   clearFollowBtn.addEventListener('click', async () => {
-    const myHandle = (state.followScan && state.followScan.myHandle) || '';
-    state.followScan = { ...DEFAULT_FOLLOW_SCAN, myHandle };
+    const cur = state.followScan || DEFAULT_FOLLOW_SCAN;
+    state.followScan = {
+      ...DEFAULT_FOLLOW_SCAN,
+      myHandle: cur.myHandle || '',
+      ignoredHandles: Array.isArray(cur.ignoredHandles) ? cur.ignoredHandles : []
+    };
     await saveFollowScan(state.followScan);
     renderFollowTab();
   });
@@ -808,7 +812,8 @@
       presets: state.presets,
       settings: state.settings,
       users: state.users,
-      posts: state.posts || {}
+      posts: state.posts || {},
+      ignoredNonMutuals: (state.followScan && state.followScan.ignoredHandles) || []
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -887,6 +892,19 @@
         }
         state.posts = mergedPosts;
         await savePosts(state.posts);
+      }
+
+      if (Array.isArray(data.ignoredNonMutuals) && data.ignoredNonMutuals.length > 0) {
+        const cur = state.followScan || DEFAULT_FOLLOW_SCAN;
+        const mergedIgnored = new Set([
+          ...(Array.isArray(cur.ignoredHandles) ? cur.ignoredHandles : []),
+          ...data.ignoredNonMutuals.map((h) => normalizeHandle(h)).filter(Boolean)
+        ]);
+        state.followScan = {
+          ...cur,
+          ignoredHandles: Array.from(mergedIgnored)
+        };
+        await saveFollowScan(state.followScan);
       }
 
       state.users = mergedUsers;
