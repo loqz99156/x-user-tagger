@@ -804,13 +804,19 @@
       return primary.querySelector('[data-testid$="-unfollow"]');
     }, 12000);
 
+    const closeCurrentTab = () => {
+      try {
+        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id) {
+          chrome.runtime.sendMessage({ type: 'XTAG_CLOSE_SELF_TAB' });
+        }
+      } catch (_) {}
+    };
+
     if (!unfollowBtn) {
       showToast(`未找到 @${pageHandle} 的「正在关注」按钮（可能已取关）`);
       await removeHandleFromFollowScan(pageHandle);
       unfollowInProgressHandle = '';
-      setTimeout(() => {
-        try { window.close(); } catch (_) {}
-      }, 600);
+      setTimeout(closeCurrentTab, 500);
       return;
     }
 
@@ -823,9 +829,7 @@
       confirmBtn.click();
       await removeHandleFromFollowScan(pageHandle);
       showToast(`已取关 @${pageHandle}`);
-      setTimeout(() => {
-        try { window.close(); } catch (_) {}
-      }, 800);
+      setTimeout(closeCurrentTab, 800);
     } else {
       showToast(`请点击弹窗确认取关 @${pageHandle}`);
     }
