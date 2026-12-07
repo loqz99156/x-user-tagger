@@ -534,12 +534,19 @@
       btn.addEventListener('click', async () => {
         const handle = btn.dataset.handle;
         if (!handle) return;
+        btn.disabled = true;
+        btn.textContent = '取关中...';
         state.followScan = {
           ...(state.followScan || DEFAULT_FOLLOW_SCAN),
           pendingUnfollow: { handle, at: Date.now() }
         };
         await saveFollowScan(state.followScan);
-        window.open(`https://x.com/${encodeURIComponent(handle)}#xtag-unfollow=1`, '_blank');
+        const targetUrl = `https://x.com/${encodeURIComponent(handle)}#xtag-unfollow=1`;
+        if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.create === 'function') {
+          chrome.tabs.create({ url: targetUrl, active: false });
+        } else {
+          window.open(targetUrl, '_blank');
+        }
       });
     });
 

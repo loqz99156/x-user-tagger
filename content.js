@@ -802,19 +802,22 @@
     const unfollowBtn = await waitForElement(() => {
       const primary = document.querySelector('main [data-testid="primaryColumn"]') || document;
       return primary.querySelector('[data-testid$="-unfollow"]');
-    }, 4500);
+    }, 12000);
 
     if (!unfollowBtn) {
       showToast(`未找到 @${pageHandle} 的「正在关注」按钮（可能已取关）`);
       await removeHandleFromFollowScan(pageHandle);
       unfollowInProgressHandle = '';
+      setTimeout(() => {
+        try { window.close(); } catch (_) {}
+      }, 600);
       return;
     }
 
     unfollowBtn.click();
     const confirmBtn = await waitForElement(
       () => document.querySelector('[data-testid="confirmationSheetConfirm"]'),
-      2000
+      5000
     );
     if (confirmBtn) {
       confirmBtn.click();
@@ -822,7 +825,7 @@
       showToast(`已取关 @${pageHandle}`);
       setTimeout(() => {
         try { window.close(); } catch (_) {}
-      }, 750);
+      }, 800);
     } else {
       showToast(`请点击弹窗确认取关 @${pageHandle}`);
     }
