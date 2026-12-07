@@ -748,11 +748,30 @@
       if (e.key === 'Escape') closePopover();
     };
 
+    const targetEl =
+      sourceArticle ||
+      (anchorEl && anchorEl.closest ? anchorEl.closest('[data-testid="UserCell"], [data-testid="UserName"]') : null) ||
+      anchorEl;
+
+    const onScroll = (e) => {
+      if (e && e.target && popover.contains(e.target)) return;
+      if (!targetEl || !document.contains(targetEl)) {
+        closePopover();
+        return;
+      }
+      const r = targetEl.getBoundingClientRect();
+      if (r.bottom <= 0 || r.top >= window.innerHeight || (r.width === 0 && r.height === 0)) {
+        closePopover();
+      }
+    };
+
     backdrop.addEventListener('click', closePopover);
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
 
     activePopoverCleanup = () => {
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll, true);
       backdrop.remove();
       popover.remove();
     };
