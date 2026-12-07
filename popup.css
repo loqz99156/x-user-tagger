@@ -456,6 +456,124 @@ body {
   align-items: center;
 }
 
+.post-group {
+  background: #16181c;
+  border: 1px solid #2f3336;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.post-group-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  color: #e7e9ea;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.post-group-header:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.post-group-left {
+  min-width: 0;
+  flex: 1;
+}
+
+.post-group-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.post-group-name {
+  font-weight: 700;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.post-group-handle {
+  color: #71767b;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+.post-group-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.post-group-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.post-group-count {
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.post-group-chevron {
+  font-size: 12px;
+  color: #71767b;
+  transition: transform 0.15s ease;
+}
+
+.post-group.is-open .post-group-chevron {
+  transform: rotate(90deg);
+  color: #e7e9ea;
+}
+
+.post-group-body {
+  display: none;
+  border-top: 1px solid #2f3336;
+  padding: 8px 10px 10px;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.post-group.is-open .post-group-body {
+  display: flex;
+}
+
+.post-sub-item {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 9px;
+  padding: 7px 9px;
+}
+
+.post-sub-item .post-snippet {
+  margin-top: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.post-sub-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .blocked-pill {
   display: inline-flex;
   align-items: center;

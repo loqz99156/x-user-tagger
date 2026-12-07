@@ -26,6 +26,7 @@
   let searchQuery = '';
   let activePostFilter = '__ALL__';
   let postSearchQuery = '';
+  let expandedPostAuthors = new Set();
   let selectedPresetColor = COLOR_PALETTE[0];
 
   const totalCountEl = document.getElementById('total-count');
@@ -200,6 +201,7 @@
         activePostFilter = '__ALL__';
         postSearchQuery = '@' + handle;
         postSearchInput.value = '@' + handle;
+        expandedPostAuthors.add(handle);
         renderPostsTab();
         switchTab('posts');
       });
@@ -332,38 +334,86 @@
       return;
     }
 
-    postList.innerHTML = filtered.map((p) => {
-      const user = state.users[p.handle];
+    // 按博主分组（每组按最新收藏时间排序）
+    const groupMap = new Map();
+    filtered.forEach((p) => {
+      if (!groupMap.has(p.handle)) {
+        groupMap.set(p.handle, []);
+      }
+      groupMap.get(p.handle).push(p);
+    });
+
+    const groups = Array.from(groupMap.entries()).map(([handle, posts]) => ({
+      handle,
+      posts,
+      latestAt: posts[0]?.savedAt || 0
+    })).sort((a, b) => b.latestAt - a.latestAt);
+
+    const autoExpandAll = Boolean(q);
+
+    postList.innerHTML = groups.map(({ handle, posts }) => {
+      const user = state.users[handle];
       const tags = (user && user.tags) || [];
+      const displayName = (user && user.displayName) || posts[0]?.displayName || '@' + handle;
+      const isOpen = autoExpandAll || expandedPostAuthors.has(handle);
+
       const tagsHtml = tags.map((t) => {
         const color = t.color || '#3b82f6';
         return `<span class="tag-pill" style="background:${hexToRgba(color, 0.2)};border-color:${hexToRgba(color, 0.5)};color:#f8fafc;">${escapeHtml(t.label)}</span>`;
       }).join('');
 
-      return `
-        <div class="user-item" data-post-id="${escapeHtml(p.id)}">
-          <div class="user-item-top">
-            <a class="user-link" href="https://x.com/${encodeURIComponent(p.handle)}" target="_blank" rel="noopener noreferrer">
-              <span class="user-name">${escapeHtml((user && user.displayName) || p.displayName || '@' + p.handle)}</span>
-              <span class="user-handle">@${escapeHtml(p.handle)}</span>
-            </a>
-            <div class="user-actions">
+      const postsHtml = posts.map((p) => `
+        <div class="post-sub-item" data-post-id="${escapeHtml(p.id)}">
+          <a class="post-snippet" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.text || '查看原文')}</a>
+          <div class="post-meta">
+            <span>${escapeHtml(formatShortDate(p.savedAt))}</span>
+            <div class="post-sub-actions">
               <a class="icon-btn icon-btn-link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">原文 ↗</a>
               <button type="button" class="icon-btn is-danger js-delete-post" title="取消标记这篇文章">移除</button>
             </div>
           </div>
-          ${tagsHtml ? `<div class="user-tags">${tagsHtml}</div>` : ''}
-          <a class="post-snippet" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.text || '查看原文')}</a>
-          <div class="post-meta">
-            <span>标记于 ${escapeHtml(formatShortDate(p.savedAt))}</span>
+        </div>
+      `).join('');
+
+      return `
+        <div class="post-group ${isOpen ? 'is-open' : ''}" data-handle="${escapeHtml(handle)}">
+          <button type="button" class="post-group-header js-toggle-post-group">
+            <div class="post-group-left">
+              <div class="post-group-title-row">
+                <span class="post-group-name">${escapeHtml(displayName)}</span>
+                <span class="post-group-handle">@${escapeHtml(handle)}</span>
+              </div>
+              ${tagsHtml ? `<div class="post-group-tags">${tagsHtml}</div>` : ''}
+            </div>
+            <div class="post-group-right">
+              <span class="post-group-count">★ ${posts.length}</span>
+              <span class="post-group-chevron">▸</span>
+            </div>
+          </button>
+          <div class="post-group-body">
+            ${postsHtml}
           </div>
         </div>
       `;
     }).join('');
 
+    postList.querySelectorAll('.js-toggle-post-group').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const groupEl = btn.closest('.post-group');
+        const handle = groupEl.dataset.handle;
+        if (groupEl.classList.contains('is-open')) {
+          groupEl.classList.remove('is-open');
+          expandedPostAuthors.delete(handle);
+        } else {
+          groupEl.classList.add('is-open');
+          expandedPostAuthors.add(handle);
+        }
+      });
+    });
+
     postList.querySelectorAll('.js-delete-post').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = btn.closest('.user-item').dataset.postId;
+        const id = btn.closest('.post-sub-item').dataset.postId;
         const nextPosts = { ...(state.posts || {}) };
         delete nextPosts[id];
         state.posts = nextPosts;
