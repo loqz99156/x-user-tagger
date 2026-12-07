@@ -519,13 +519,27 @@
               <span class="user-handle">@${escapeHtml(rec.handle)}</span>
             </a>
             <div class="user-actions">
-              <a class="icon-btn icon-btn-link" href="https://x.com/${encodeURIComponent(rec.handle)}" target="_blank" rel="noopener noreferrer" title="打开对方主页自行决定是否取关">主页 ↗</a>
+              <button type="button" class="icon-btn is-danger js-unfollow-one" data-handle="${escapeHtml(rec.handle)}" title="打开对方主页并触发 X 原生取关">取关</button>
+              <a class="icon-btn icon-btn-link" href="https://x.com/${encodeURIComponent(rec.handle)}" target="_blank" rel="noopener noreferrer" title="打开对方主页查看">主页 ↗</a>
             </div>
           </div>
           ${tagsHtml ? `<div class="user-tags">${tagsHtml}</div>` : ''}
         </div>
       `;
     }).join('');
+
+    followList.querySelectorAll('.js-unfollow-one').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const handle = btn.dataset.handle;
+        if (!handle) return;
+        state.followScan = {
+          ...(state.followScan || DEFAULT_FOLLOW_SCAN),
+          pendingUnfollow: { handle, at: Date.now() }
+        };
+        await saveFollowScan(state.followScan);
+        window.open(`https://x.com/${encodeURIComponent(handle)}#xtag-unfollow=1`, '_blank', 'noopener,noreferrer');
+      });
+    });
   }
 
   followSearchInput.addEventListener('input', (e) => {

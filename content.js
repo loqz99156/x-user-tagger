@@ -395,6 +395,8 @@
         };
         saveFollowScan(state.followScan);
       }
+      // 检查是否是从「互关」列表点击单个「取关」跳转过来的个人主页
+      checkPendingProfileUnfollow();
     }
   }
 
@@ -748,6 +750,76 @@
         }
       }, 900);
     }
+  }
+
+  let unfollowInProgressHandle = '';
+
+  async function removeHandleFromFollowScan(handle) {
+    if (!handle || !state.followScan) return;
+    const prevList = Array.isArray(state.followScan.nonMutuals) ? state.followScan.nonMutuals : [];
+    const nextList = prevList.filter((r) => normalizeHandle(r.handle) !== handle);
+    const removed = prevList.length !== nextList.length;
+    state.followScan = {
+      ...state.followScan,
+      nonMutuals: nextList,
+      totalScanned: removed ? Math.max(0, (state.followScan.totalScanned || 0) - 1) : (state.followScan.totalScanned || 0),
+      pendingUnfollow: null
+    };
+    await saveFollowScan(state.followScan);
+  }
+
+  async function checkPendingProfileUnfollow() {
+    const m = location.pathname.match(/^\/([A-Za-z0-9_]{1,15})(?:\/)?$/);
+    if (!m || RESERVED_PATHS.has(m[1].toLowerCase())) return;
+    const pageHandle = normalizeHandle(m[1]);
+
+    const pending = state.followScan && state.followScan.pendingUnfollow;
+    const matchedByFlag = Boolean(
+      pending &&
+      normalizeHandle(pending.handle) === pageHandle &&
+      pending.at &&
+      (Date.now() - pending.at) < 20000
+    );
+    const matchedByHash = location.hash.includes('xtag-unfollow=1');
+    if (!matchedByFlag && !matchedByHash) return;
+    if (unfollowInProgressHandle === pageHandle) return;
+    unfollowInProgressHandle = pageHandle;
+
+    if (matchedByHash) {
+      try {
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch (_) {}
+    }
+    if (state.followScan && state.followScan.pendingUnfollow) {
+      state.followScan = { ...state.followScan, pendingUnfollow: null };
+      await saveFollowScan(state.followScan);
+    }
+
+    const unfollowBtn = await waitForElement(() => {
+      const primary = document.querySelector('main [data-testid="primaryColumn"]') || document;
+      return primary.querySelector('[data-testid$="-unfollow"]');
+    }, 4500);
+
+    if (!unfollowBtn) {
+      showToast(`未找到 @${pageHandle} 的「正在关注」按钮（可能已取关）`);
+      await removeHandleFromFollowScan(pageHandle);
+      unfollowInProgressHandle = '';
+      return;
+    }
+
+    unfollowBtn.click();
+    const confirmBtn = await waitForElement(
+      () => document.querySelector('[data-testid="confirmationSheetConfirm"]'),
+      2000
+    );
+    if (confirmBtn) {
+      confirmBtn.click();
+      await removeHandleFromFollowScan(pageHandle);
+      showToast(`已取关 @${pageHandle}`);
+    } else {
+      showToast(`请点击弹窗确认取关 @${pageHandle}`);
+    }
+    unfollowInProgressHandle = '';
   }
 
   function showToast(message) {

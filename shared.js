@@ -14,7 +14,8 @@
     totalScanned: 0,
     mutualCount: 0,
     nonMutuals: [],
-    pendingAutoScanAt: 0
+    pendingAutoScanAt: 0,
+    pendingUnfollow: null
   };
 
   const DEFAULT_SETTINGS = {
@@ -158,7 +159,10 @@
               totalScanned: Number(rawScan.totalScanned) || 0,
               mutualCount: Number(rawScan.mutualCount) || 0,
               nonMutuals: Array.isArray(rawScan.nonMutuals) ? rawScan.nonMutuals : [],
-              pendingAutoScanAt: Number(rawScan.pendingAutoScanAt) || 0
+              pendingAutoScanAt: Number(rawScan.pendingAutoScanAt) || 0,
+              pendingUnfollow: rawScan.pendingUnfollow && typeof rawScan.pendingUnfollow === 'object'
+                ? rawScan.pendingUnfollow
+                : null
             };
             resolve({ users, presets, settings, posts, followScan });
           }
