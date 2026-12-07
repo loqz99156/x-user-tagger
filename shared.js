@@ -7,8 +7,7 @@
   };
 
   const DEFAULT_SETTINGS = {
-    blockedTags: [],
-    hideMode: 'collapse' // 'collapse' | 'hide'
+    blockedTags: []
   };
 
   const DEFAULT_PRESETS = [
@@ -116,8 +115,7 @@
               ? safeRes[STORAGE_KEYS.SETTINGS]
               : {};
             const settings = {
-              blockedTags: Array.isArray(rawSettings.blockedTags) ? rawSettings.blockedTags : [],
-              hideMode: rawSettings.hideMode === 'hide' ? 'hide' : 'collapse'
+              blockedTags: Array.isArray(rawSettings.blockedTags) ? rawSettings.blockedTags : []
             };
             resolve({ users, presets, settings });
           }

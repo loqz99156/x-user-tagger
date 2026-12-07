@@ -13,7 +13,7 @@ A lightweight, local-first browser extension (Manifest V3) for **X (Twitter)** w
 - **12-Color Palette & Notes**: Supports multiple tags per account, custom tags, live recoloring of any selected tag with a 12-color palette, and hoverable personal notes.
 - **Per-User & Per-Tag Local Blocking**:
   - Block a specific user directly from the in-page tag popover, or enable global blocking for any tag in the extension popup (**Tag Management**).
-  - Choose between **Collapse into a compact bar** (with a one-click "Peek" button) or **Hide completely**, covering timeline tweets, replies, and user recommendation cells.
+  - Completely hides blocked accounts' tweets, replies, and user recommendation cells locally.
 - **One-Click Official X Block**: Manually trigger X's native Block action right from the popover (uses X's native UI menu only—no bulk automation, no private API calls). Officially blocked accounts are tracked in a dedicated **Official Blocked** tab and automatically sync when you unblock them on X.
 - **Unified Popup & JSON Backup**: Search and filter tagged accounts, revoke individual tags with one click (`×`), and export/import your data as JSON anytime.
 
@@ -36,8 +36,8 @@ A lightweight, local-first browser extension (Manifest V3) for **X (Twitter)** w
 2. **Customize Tags & Colors**: Pick one or more preset tags, or type a new custom tag. To change a tag's color, select the tag first and then click any swatch in the 12-color palette.
 3. **Add Notes**: Write an optional note explaining why you tagged the user—hovering over their tag badge on X will display the note.
 4. **Block Users Locally or Officially**:
-   - **Local block (per user)**: Check **Block this user** in the popover to collapse or hide all of their tweets and replies.
-   - **Local block (by tag)**: Click the extension icon in the browser toolbar → **Tag Management** (`标签管理`), switch between **Collapse into a compact bar** or **Hide completely**, and toggle **Block** on any tag.
+   - **Local block (per user)**: Check **Block this user** in the popover to hide all of their tweets and replies.
+   - **Local block (by tag)**: Click the extension icon in the browser toolbar → **Tag Management** (`标签管理`), and toggle **Block** on any tag.
    - **Official X Block**: Click **X Official Block** in the popover to trigger X's native block flow in one click. View and manage these accounts in the **Official Blocked** (`官方拉黑`) tab; unblocking them on X automatically updates the list.
 5. **Manage, Revoke & Backup**: Open the extension popup to search or filter tagged users, click `×` on any tag pill to revoke a single tag, or go to **Backup** (`备份`) to export/import a JSON backup file.
 

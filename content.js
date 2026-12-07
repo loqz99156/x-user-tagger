@@ -20,8 +20,7 @@
     users: {},
     presets: [],
     settings: {
-      blockedTags: [],
-      hideMode: 'collapse'
+      blockedTags: []
     }
   };
 
@@ -207,89 +206,13 @@
   function applyUserCellVisibility(cell, handle, record) {
     const matchedBlocked = getMatchedBlockedTags(record);
     const isBlocked = Boolean(record && record.blocked) || matchedBlocked.length > 0;
-    const hideMode = (state.settings && state.settings.hideMode) || 'collapse';
-    if (!isBlocked) {
-      cell.classList.remove('xtag-cell-hidden', 'xtag-cell-muted');
-      return;
-    }
-    if (hideMode === 'hide') {
-      cell.classList.add('xtag-cell-hidden');
-      cell.classList.remove('xtag-cell-muted');
-    } else {
-      cell.classList.remove('xtag-cell-hidden');
-      cell.classList.add('xtag-cell-muted');
-    }
+    cell.classList.toggle('xtag-cell-hidden', isBlocked);
   }
 
   function applyTweetVisibility(article, handle, displayName, record) {
     const matchedBlocked = getMatchedBlockedTags(record);
-    const isManualBlocked = Boolean(record && record.blocked);
-    const isBlocked = isManualBlocked || matchedBlocked.length > 0;
-    const hideMode = (state.settings && state.settings.hideMode) || 'collapse';
-    let bar = article.querySelector(':scope > .xtag-collapse-bar');
-
-    if (!isBlocked) {
-      article.classList.remove('xtag-tweet-hidden', 'xtag-tweet-collapsed', 'xtag-tweet-revealed');
-      if (bar) bar.remove();
-      return;
-    }
-
-    if (hideMode === 'hide') {
-      article.classList.add('xtag-tweet-hidden');
-      article.classList.remove('xtag-tweet-collapsed', 'xtag-tweet-revealed');
-      if (bar) bar.remove();
-      return;
-    }
-
-    // collapse 模式：折叠为极简提示条
-    article.classList.remove('xtag-tweet-hidden');
-    article.classList.add('xtag-tweet-collapsed');
-
-    const reasonLabels = matchedBlocked.length > 0 ? matchedBlocked : ['已屏蔽该博主'];
-    const sig = `${handle}|${reasonLabels.join(',')}|${article.classList.contains('xtag-tweet-revealed') ? '1' : '0'}`;
-    if (bar && bar.dataset.xtagBarSig === sig) return;
-
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.className = 'xtag-collapse-bar';
-      const stopBubble = (e) => {
-        e.stopPropagation();
-      };
-      bar.addEventListener('pointerdown', stopBubble);
-      bar.addEventListener('mousedown', stopBubble);
-      bar.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-      });
-      article.insertBefore(bar, article.firstChild);
-    }
-
-    const revealed = article.classList.contains('xtag-tweet-revealed');
-    bar.dataset.xtagBarSig = sig;
-    bar.innerHTML = `
-      <div class="xtag-collapse-info">
-        <span>已屏蔽博主 <strong>@${escapeHtml(handle)}</strong></span>
-        ${reasonLabels.map((label) => `<span class="xtag-collapse-tag">${escapeHtml(label)}</span>`).join('')}
-      </div>
-      <div class="xtag-collapse-actions">
-        <button type="button" class="xtag-collapse-btn js-xtag-reveal">${revealed ? '收起' : '临时查看'}</button>
-        <button type="button" class="xtag-collapse-btn js-xtag-edit">编辑标签</button>
-      </div>
-    `;
-
-    bar.querySelector('.js-xtag-reveal').addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      article.classList.toggle('xtag-tweet-revealed');
-      applyTweetVisibility(article, handle, displayName, record);
-    });
-
-    const editBtn = bar.querySelector('.js-xtag-edit');
-    editBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openTagPopover(handle, displayName, editBtn);
-    });
+    const isBlocked = Boolean(record && record.blocked) || matchedBlocked.length > 0;
+    article.classList.toggle('xtag-tweet-hidden', isBlocked);
   }
 
   function processContainer(container, mode) {
@@ -922,8 +845,7 @@
       if (changes[STORAGE_KEYS.SETTINGS]) {
         const raw = changes[STORAGE_KEYS.SETTINGS].newValue || {};
         state.settings = {
-          blockedTags: Array.isArray(raw.blockedTags) ? raw.blockedTags : [],
-          hideMode: raw.hideMode === 'hide' ? 'hide' : 'collapse'
+          blockedTags: Array.isArray(raw.blockedTags) ? raw.blockedTags : []
         };
         scheduleScan();
       }

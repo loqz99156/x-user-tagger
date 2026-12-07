@@ -16,8 +16,7 @@
     users: {},
     presets: [],
     settings: {
-      blockedTags: [],
-      hideMode: 'collapse'
+      blockedTags: []
     }
   };
 
@@ -33,7 +32,6 @@
   const officialList = document.getElementById('official-list');
   const presetPalette = document.getElementById('preset-palette');
   const presetList = document.getElementById('preset-list');
-  const hideModeSwitch = document.getElementById('hide-mode-switch');
   const newPresetInput = document.getElementById('new-preset-label');
   const addPresetBtn = document.getElementById('add-preset-btn');
   const resetPresetsBtn = document.getElementById('reset-presets-btn');
@@ -297,11 +295,6 @@
 
   function renderPresetsTab() {
     const blockedSet = new Set((state.settings && state.settings.blockedTags) || []);
-    const hideMode = (state.settings && state.settings.hideMode) || 'collapse';
-
-    hideModeSwitch.querySelectorAll('.mode-btn').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.mode === hideMode);
-    });
 
     presetPalette.innerHTML = COLOR_PALETTE.map((c) => `
       <button type="button" class="swatch ${c === selectedPresetColor ? 'is-active' : ''}" data-color="${c}" style="background:${c}"></button>
@@ -370,18 +363,6 @@
       });
     });
   }
-
-  hideModeSwitch.querySelectorAll('.mode-btn').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const mode = btn.dataset.mode === 'hide' ? 'hide' : 'collapse';
-      state.settings = {
-        ...state.settings,
-        hideMode: mode
-      };
-      await saveSettings(state.settings);
-      renderPresetsTab();
-    });
-  });
 
   searchInput.addEventListener('input', (e) => {
     searchQuery = e.target.value || '';
@@ -477,8 +458,7 @@
           ...(Array.isArray(data.settings.blockedTags) ? data.settings.blockedTags : [])
         ]);
         state.settings = {
-          blockedTags: Array.from(mergedBlocked),
-          hideMode: data.settings.hideMode === 'hide' ? 'hide' : (state.settings.hideMode || 'collapse')
+          blockedTags: Array.from(mergedBlocked)
         };
         await saveSettings(state.settings);
       }
