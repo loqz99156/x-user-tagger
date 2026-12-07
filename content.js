@@ -754,7 +754,7 @@
       anchorEl;
 
     const onScroll = (e) => {
-      if (e && e.target && popover.contains(e.target)) return;
+      if (e && e.target instanceof Node && popover.contains(e.target)) return;
       if (!targetEl || !document.contains(targetEl)) {
         closePopover();
         return;
@@ -765,6 +765,24 @@
       }
     };
 
+    let intersectionObserver = null;
+    if (targetEl && typeof IntersectionObserver !== 'undefined') {
+      let seenVisible = false;
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              seenVisible = true;
+            } else if (seenVisible) {
+              closePopover();
+            }
+          }
+        },
+        { root: null, threshold: 0 }
+      );
+      intersectionObserver.observe(targetEl);
+    }
+
     backdrop.addEventListener('click', closePopover);
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
@@ -772,6 +790,10 @@
     activePopoverCleanup = () => {
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('scroll', onScroll, true);
+      if (intersectionObserver) {
+        intersectionObserver.disconnect();
+        intersectionObserver = null;
+      }
       backdrop.remove();
       popover.remove();
     };
