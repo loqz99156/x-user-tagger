@@ -2,6 +2,7 @@
 (function () {
   const {
     STORAGE_KEYS,
+    ACTION_COOLDOWN_MS,
     COLOR_PALETTE,
     normalizeHandle,
     escapeHtml,
@@ -10,7 +11,9 @@
     saveUsers,
     savePresets,
     savePosts,
-    saveFollowScan
+    saveFollowScan,
+    getLastActionAt,
+    markActionNow
   } = window.XTagShared;
 
   const RESERVED_PATHS = new Set([
@@ -1217,6 +1220,13 @@
       });
 
       popover.querySelector('#xtag-official-block-btn').addEventListener('click', async () => {
+        const lastAt = await getLastActionAt();
+        const remainMs = ACTION_COOLDOWN_MS - (Date.now() - lastAt);
+        if (remainMs > 0) {
+          showToast(`为保护账号安全，请等待 ${Math.ceil(remainMs / 1000)} 秒后再操作`);
+          return;
+        }
+        await markActionNow();
         const draft = readDraft();
         closePopover();
         const ok = await triggerOfficialXBlock(handle, sourceArticle);

@@ -5,8 +5,11 @@
     PRESETS: 'xtag_presets_v1',
     SETTINGS: 'xtag_settings_v1',
     POSTS: 'xtag_posts_v1',
-    FOLLOW_SCAN: 'xtag_follow_scan_v1'
+    FOLLOW_SCAN: 'xtag_follow_scan_v1',
+    LAST_ACTION_AT: 'xtag_last_action_at_v1'
   };
+
+  const ACTION_COOLDOWN_MS = 5000;
 
   const DEFAULT_FOLLOW_SCAN = {
     myHandle: '',
@@ -246,8 +249,35 @@
     });
   }
 
+  async function getLastActionAt() {
+    if (!hasValidRuntime()) return 0;
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.get([STORAGE_KEYS.LAST_ACTION_AT], (res) => {
+          if (chrome.runtime && chrome.runtime.lastError) return resolve(0);
+          resolve(Number(res && res[STORAGE_KEYS.LAST_ACTION_AT]) || 0);
+        });
+      } catch (_) {
+        resolve(0);
+      }
+    });
+  }
+
+  async function markActionNow() {
+    const now = Date.now();
+    if (!hasValidRuntime()) return now;
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.set({ [STORAGE_KEYS.LAST_ACTION_AT]: now }, () => resolve(now));
+      } catch (_) {
+        resolve(now);
+      }
+    });
+  }
+
   global.XTagShared = {
     STORAGE_KEYS,
+    ACTION_COOLDOWN_MS,
     DEFAULT_PRESETS,
     DEFAULT_SETTINGS,
     DEFAULT_FOLLOW_SCAN,
@@ -260,6 +290,8 @@
     savePresets,
     saveSettings,
     savePosts,
-    saveFollowScan
+    saveFollowScan,
+    getLastActionAt,
+    markActionNow
   };
 })(typeof window !== 'undefined' ? window : globalThis);

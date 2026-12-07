@@ -1,6 +1,7 @@
 // X 博主评价与标签助手 - 弹出管理面板逻辑
 (function () {
   const {
+    ACTION_COOLDOWN_MS,
     DEFAULT_PRESETS,
     DEFAULT_FOLLOW_SCAN,
     COLOR_PALETTE,
@@ -12,7 +13,9 @@
     savePresets,
     saveSettings,
     savePosts,
-    saveFollowScan
+    saveFollowScan,
+    getLastActionAt,
+    markActionNow
   } = window.XTagShared;
 
   let state = {
@@ -32,6 +35,8 @@
   let expandedPostAuthors = new Set();
   let activeFollowFilter = 'all'; // 'all' | 'verified' | 'unverified'
   let followSearchQuery = '';
+  let lastActionAt = 0;
+  let cooldownTimer = null;
   let selectedPresetColor = COLOR_PALETTE[0];
 
   const totalCountEl = document.getElementById('total-count');
@@ -448,6 +453,37 @@
     renderPostsTab();
   });
 
+  function getCooldownRemainSec() {
+    const remain = ACTION_COOLDOWN_MS - (Date.now() - lastActionAt);
+    return remain > 0 ? Math.ceil(remain / 1000) : 0;
+  }
+
+  function refreshUnfollowCooldownUI() {
+    const sec = getCooldownRemainSec();
+    followList.querySelectorAll('.js-unfollow-one').forEach((btn) => {
+      if (btn.dataset.busy === '1') return;
+      if (sec > 0) {
+        btn.disabled = true;
+        btn.textContent = `${sec}s`;
+        btn.title = `安全冷却中，${sec} 秒后可继续取关`;
+      } else {
+        btn.disabled = false;
+        btn.textContent = '取关';
+        btn.title = '取关该博主';
+      }
+    });
+
+    if (sec > 0 && !cooldownTimer) {
+      cooldownTimer = setInterval(() => {
+        if (getCooldownRemainSec() <= 0) {
+          clearInterval(cooldownTimer);
+          cooldownTimer = null;
+        }
+        refreshUnfollowCooldownUI();
+      }, 300);
+    }
+  }
+
   function renderFollowTab() {
     const scan = state.followScan || DEFAULT_FOLLOW_SCAN;
     const ignoredSet = new Set(Array.isArray(scan.ignoredHandles) ? scan.ignoredHandles : []);
@@ -532,10 +568,15 @@
 
     followList.querySelectorAll('.js-unfollow-one').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        const sec = getCooldownRemainSec();
+        if (sec > 0) return;
         const handle = btn.dataset.handle;
         if (!handle) return;
+        btn.dataset.busy = '1';
         btn.disabled = true;
         btn.textContent = '取关中...';
+        lastActionAt = await markActionNow();
+        refreshUnfollowCooldownUI();
         state.followScan = {
           ...(state.followScan || DEFAULT_FOLLOW_SCAN),
           pendingUnfollow: { handle, at: Date.now() }
@@ -549,6 +590,8 @@
         }
       });
     });
+
+    refreshUnfollowCooldownUI();
 
     followList.querySelectorAll('.js-ignore-one').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -865,6 +908,7 @@
 
   async function init() {
     state = await loadState();
+    lastActionAt = await getLastActionAt();
     renderUsersTab();
     renderPostsTab();
     renderFollowTab();
@@ -874,6 +918,7 @@
     chrome.storage.onChanged.addListener(async (changes, area) => {
       if (area !== 'local') return;
       state = await loadState();
+      lastActionAt = await getLastActionAt();
       renderUsersTab();
       renderPostsTab();
       renderFollowTab();
