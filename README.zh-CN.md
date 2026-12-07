@@ -31,6 +31,28 @@
 4. 点击 **加载已解压的扩展程序**（Load unpacked），选择本项目目录。
 5. 刷新 `https://x.com` 即可使用。
 
+## 手机端 & 跨平台油猴脚本版（iPhone / Android / 电脑通用）
+
+想在手机（或 Safari / Firefox）上刷网页版 `x.com` 时同样使用标签、收藏文章与屏蔽功能？直接安装本仓库内置的单文件通用油猴脚本 [`userscript/x-user-tagger.user.js`](./userscript/x-user-tagger.user.js) 即可，功能与 Chrome 插件版完全一致，且 **JSON 备份数据 100% 互通**！
+
+- **脚本直链地址**：[`x-user-tagger.user.js`](https://raw.githubusercontent.com/loqz99156/x-user-tagger/main/userscript/x-user-tagger.user.js)
+
+### iPhone / iPad（Safari）安装与操作
+1. 在 App Store 搜索并安装免费开源的 Safari 扩展 **Userscripts**（或 **Stay**）。
+2. 打开 iPhone **设置 → Safari 浏览器 → 扩展**，开启 **Userscripts** 并允许其访问 `x.com` / `twitter.com`（或允许所有网站）。
+3. 下载 [`x-user-tagger.user.js`](https://raw.githubusercontent.com/loqz99156/x-user-tagger/main/userscript/x-user-tagger.user.js) 并放进 Userscripts 指定的文件夹（如果用 **Stay**，直接点 `+` → 粘贴上面的脚本直链即可一键导入）。
+4. 用 Safari 打开 `https://x.com`：
+   - 点推文时间右侧的 `+ 标签` / 彩色标签 / `☆` 即可打标或收藏文章。
+   - 点屏幕右下角悬浮的 **🏷️ 圆形按钮** 即可打开完整管理面板（已标记 / 文章 / 官方拉黑 / 标签管理 / 备份）。
+
+### Android（Firefox / Edge / Kiwi）安装与操作
+1. 在 Android 端使用 **Firefox**、**Edge** 或 **Kiwi 浏览器**，在扩展商店安装 **Tampermonkey（油猴）** 或 **Violentmonkey（暴力猴）**。
+2. 在浏览器中直接打开[脚本直链地址](https://raw.githubusercontent.com/loqz99156/x-user-tagger/main/userscript/x-user-tagger.user.js)，按提示点击 **安装**。
+3. 打开 `https://x.com` 即可使用，点右下角 **🏷️** 悬浮按钮打开管理面板。
+
+### 电脑与手机数据互通
+- 在电脑 Chrome 插件的 **「备份」** 页点击导出 JSON 文件，通过隔空投送 / 微信文件传输 / 网盘发到手机；在手机点 **🏷️ → 「备份」 → 导入 JSON** 即可秒同步所有标签、文章和屏蔽规则（反向同步也一样）。
+
 ## 使用方法
 
 1. **给博主贴标签**：在 X 刷推时，点击任意推文时间右侧的 `+ 标签` 按钮（或已显示的彩色标签），即可打开评价弹窗。

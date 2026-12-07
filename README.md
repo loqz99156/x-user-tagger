@@ -31,6 +31,26 @@ A lightweight, local-first browser extension (Manifest V3) for **X (Twitter)** w
 4. Click **Load unpacked** and select this repository folder.
 5. Refresh `https://x.com` and click `+ 标签` next to any tweet timestamp to start tagging.
 
+## Mobile & Universal Userscript (iPhone / Android / Desktop)
+
+Want to use **X User Tagger** on your phone (or Safari / Firefox)? Install the single-file universal userscript [`userscript/x-user-tagger.user.js`](./userscript/x-user-tagger.user.js) — it shares the exact same features and JSON backup format with the Chrome extension!
+
+- **Direct Install Link**: [`x-user-tagger.user.js`](https://raw.githubusercontent.com/loqz99156/x-user-tagger/main/userscript/x-user-tagger.user.js)
+
+### iPhone / iPad (Safari)
+1. Install the free Safari extension **Userscripts** (or **Stay**) from the App Store.
+2. Open iPhone **Settings → Safari → Extensions** and enable **Userscripts** (allow access to `x.com` / `twitter.com`).
+3. Download [`x-user-tagger.user.js`](https://raw.githubusercontent.com/loqz99156/x-user-tagger/main/userscript/x-user-tagger.user.js) into the folder configured in **Userscripts** (or import via URL in **Stay**).
+4. Open `https://x.com` in Safari — tap `+ 标签` on any post, or tap the floating **🏷️** button at the bottom-right to open the management panel.
+
+### Android (Firefox / Edge / Kiwi)
+1. Install **Tampermonkey** or **Violentmonkey** in Firefox / Edge / Kiwi Browser.
+2. Open the [direct install link](https://raw.githubusercontent.com/loqz99156/x-user-tagger/main/userscript/x-user-tagger.user.js) and confirm installation.
+3. Visit `https://x.com` in the browser — tap `+ 标签` on any post, or tap the floating **🏷️** button at the bottom-right to manage tags, starred posts, and backups.
+
+### Sync Between Desktop & Phone
+- Open **Backup (`备份`)** on Desktop → **Export JSON**, send the file to your phone (AirDrop / iCloud / chat), then tap **🏷️ → Backup (`备份`) → Import JSON** on your phone (and vice versa).
+
 ## Usage
 
 1. **Tag a User**: While browsing X, click the `+ 标签` button right next to any tweet's timestamp (or on a user's profile) to open the tagging popover.
