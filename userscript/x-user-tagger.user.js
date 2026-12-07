@@ -1441,7 +1441,7 @@
                   : manualBlk
                     ? '<span class="xtag-d-badge-off">已屏蔽</span>'
                     : byTag
-                      ? '<span class="xtag-d-badge-off">标签屏蔽</span>'
+                      ? '<span class="xtag-d-badge-off">已屏蔽</span>'
                       : '';
                 const blockBtn = manualBlk
                   ? '<button type="button" class="xtag-d-ibtn js-ublock is-blocked">取消屏蔽</button>'

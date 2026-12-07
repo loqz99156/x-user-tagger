@@ -163,7 +163,7 @@
         : isManualBlocked
           ? '<span class="blocked-pill">已屏蔽</span>'
           : isBlockedByTag
-            ? '<span class="blocked-pill" title="已通过标签全局屏蔽，撤销对应标签或在标签管理中取消屏蔽即可解除">标签屏蔽</span>'
+            ? '<span class="blocked-pill" title="已通过标签全局屏蔽，撤销对应标签或在标签管理中取消屏蔽即可解除">已屏蔽</span>'
             : '';
       const blockBtnHtml = isManualBlocked
         ? '<button type="button" class="icon-btn js-toggle-block-user is-blocked" title="取消单独屏蔽该博主">取消屏蔽</button>'
