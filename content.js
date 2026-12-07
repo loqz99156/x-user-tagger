@@ -505,6 +505,7 @@
     let selectedTags = Array.isArray(existing.tags)
       ? existing.tags.map((t) => ({ label: t.label, color: t.color || '#3b82f6' }))
       : [];
+    let isLocalBlocked = Boolean(existing.blocked);
     let activeTagLabel = selectedTags.length > 0 ? selectedTags[selectedTags.length - 1].label : null;
     let selectedColor = selectedTags.length > 0
       ? selectedTags[selectedTags.length - 1].color
@@ -528,7 +529,6 @@
 
       const blockedTagSet = new Set((state.settings && state.settings.blockedTags) || []);
       const hasBlockedTagSelected = selectedTags.some((t) => blockedTagSet.has(t.label));
-      const currentBlockChecked = popover.querySelector('#xtag-block-checkbox')?.checked ?? Boolean(existing.blocked);
 
       popover.innerHTML = `
         <div class="xtag-pop-header">
@@ -582,10 +582,9 @@
               ${Boolean(state.posts && state.posts[resolvedTweetInfo.id]) ? '★ 已标记这篇文章（点击取消）' : '☆ 标记这篇文章（方便以后回看）'}
             </button>
           ` : ''}
-          <label class="xtag-checkbox-row xtag-checkbox-danger">
-            <input type="checkbox" id="xtag-block-checkbox" ${currentBlockChecked ? 'checked' : ''} />
-            <span>屏蔽该博主（屏蔽 TA 的全部推文与回复）${hasBlockedTagSelected ? ' · 标签已自动屏蔽' : ''}</span>
-          </label>
+          <button type="button" class="xtag-btn-local-block ${isLocalBlocked ? 'is-active' : ''}" id="xtag-local-block-btn">
+            ${isLocalBlocked ? '✓ 已本地屏蔽该博主（点击取消）' : `本地屏蔽该博主（隐藏 TA 全部推文）${hasBlockedTagSelected ? ' · 标签已屏蔽' : ''}`}
+          </button>
           <button type="button" class="xtag-btn-official-block" id="xtag-official-block-btn">
             X 官方拉黑 @${escapeHtml(handle)}
           </button>
@@ -702,7 +701,7 @@
 
       const readDraft = () => ({
         note: (popover.querySelector('#xtag-note-input')?.value || '').trim(),
-        blocked: Boolean(popover.querySelector('#xtag-block-checkbox')?.checked),
+        blocked: isLocalBlocked,
         pendingCustom: (popover.querySelector('#xtag-custom-input')?.value || '').trim()
       });
 
@@ -751,6 +750,21 @@
           scheduleScan();
         });
       }
+
+      popover.querySelector('#xtag-local-block-btn').addEventListener('click', async () => {
+        isLocalBlocked = !isLocalBlocked;
+        const draft = readDraft();
+        if (isLocalBlocked) {
+          closePopover();
+          await persistDraft(draft, false);
+          showToast(`已本地屏蔽 @${handle}`);
+        } else {
+          await persistDraft(draft, false);
+          renderPopover();
+          showToast(`已取消本地屏蔽 @${handle}`);
+        }
+        scheduleScan();
+      });
 
       popover.querySelector('#xtag-official-block-btn').addEventListener('click', async () => {
         const draft = readDraft();
