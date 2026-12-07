@@ -30,6 +30,17 @@ A lightweight, local-first browser extension (Manifest V3) for **X (Twitter)** w
 4. Click **Load unpacked** and select this repository folder.
 5. Refresh `https://x.com` and click `+ 标签` next to any tweet timestamp to start tagging.
 
+## Usage
+
+1. **Tag a User**: While browsing X, click the `+ 标签` button right next to any tweet's timestamp (or on a user's profile) to open the tagging popover.
+2. **Customize Tags & Colors**: Pick one or more preset tags, or type a new custom tag. To change a tag's color, select the tag first and then click any swatch in the 12-color palette.
+3. **Add Notes**: Write an optional note explaining why you tagged the user—hovering over their tag badge on X will display the note.
+4. **Block Users Locally or Officially**:
+   - **Local block (per user)**: Check **Block this user** in the popover to collapse or hide all of their tweets and replies.
+   - **Local block (by tag)**: Click the extension icon in the browser toolbar → **Tag Management** (`标签管理`), switch between **Collapse into a compact bar** or **Hide completely**, and toggle **Block** on any tag.
+   - **Official X Block**: Click **X Official Block** in the popover to trigger X's native block flow in one click. View and manage these accounts in the **Official Blocked** (`官方拉黑`) tab; unblocking them on X automatically updates the list.
+5. **Manage, Revoke & Backup**: Open the extension popup to search or filter tagged users, click `×` on any tag pill to revoke a single tag, or go to **Backup** (`备份`) to export/import a JSON backup file.
+
 ## Privacy & Safety
 
 - All tags, notes, and blocking rules are stored locally in `chrome.storage.local`. Nothing is sent to third-party servers.
