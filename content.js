@@ -459,6 +459,34 @@
     return /^\/[A-Za-z0-9_]{1,15}\/following\/?$/i.test(location.pathname);
   }
 
+  function startFollowAutoScroll() {
+    if (followChecker.autoScrollTimer || !isFollowingPage()) return;
+    followChecker.noGrowthCount = 0;
+    followChecker.lastScrollHeight = document.documentElement.scrollHeight;
+    followChecker.autoScrollTimer = setInterval(() => {
+      if (!isFollowingPage()) {
+        stopFollowAutoScroll();
+        return;
+      }
+      window.scrollBy({ top: 520, behavior: 'smooth' });
+      scanFollowingCells();
+      persistFollowScanSnapshot();
+      renderFollowBar();
+      const curHeight = document.documentElement.scrollHeight;
+      if (window.innerHeight + window.scrollY >= curHeight - 40 && curHeight === followChecker.lastScrollHeight) {
+        followChecker.noGrowthCount++;
+        if (followChecker.noGrowthCount >= 3) {
+          stopFollowAutoScroll();
+          showToast(`扫描完成，共发现 ${getFilteredNonMutuals().length} 位未互关博主，可在右上角「互关」页查看`);
+        }
+      } else {
+        followChecker.noGrowthCount = 0;
+        followChecker.lastScrollHeight = curHeight;
+      }
+    }, 900);
+    renderFollowBar();
+  }
+
   function stopFollowAutoScroll() {
     if (followChecker.autoScrollTimer) {
       clearInterval(followChecker.autoScrollTimer);
@@ -670,29 +698,7 @@
         stopFollowAutoScroll();
         return;
       }
-      followChecker.noGrowthCount = 0;
-      followChecker.lastScrollHeight = document.documentElement.scrollHeight;
-      followChecker.autoScrollTimer = setInterval(() => {
-        if (!isFollowingPage()) {
-          stopFollowAutoScroll();
-          return;
-        }
-        window.scrollBy({ top: 520, behavior: 'smooth' });
-        scanFollowingCells();
-        renderFollowBar();
-        const curHeight = document.documentElement.scrollHeight;
-        if (window.innerHeight + window.scrollY >= curHeight - 40 && curHeight === followChecker.lastScrollHeight) {
-          followChecker.noGrowthCount++;
-          if (followChecker.noGrowthCount >= 3) {
-            stopFollowAutoScroll();
-            showToast(`扫描完成，共发现 ${getFilteredNonMutuals().length} 位未互关博主`);
-          }
-        } else {
-          followChecker.noGrowthCount = 0;
-          followChecker.lastScrollHeight = curHeight;
-        }
-      }, 900);
-      renderFollowBar();
+      startFollowAutoScroll();
     });
 
     followChecker.barEl.querySelector('.js-open-modal').addEventListener('click', openFollowModal);
@@ -720,6 +726,28 @@
     scanFollowingCells();
     persistFollowScanSnapshot();
     renderFollowBar();
+
+    // 检查是否由右上角弹窗「一键扫描」触发，自动开启温和缓慢滚动
+    const pendingAt = (state.followScan && state.followScan.pendingAutoScanAt) || 0;
+    const triggeredByHash = location.hash.includes('xtag-autoscan=1');
+    const triggeredByFlag = pendingAt > 0 && (Date.now() - pendingAt) < 15000;
+    if ((triggeredByHash || triggeredByFlag) && !followChecker.autoScrollTimer) {
+      if (triggeredByHash) {
+        try {
+          history.replaceState(null, '', location.pathname + location.search);
+        } catch (_) {}
+      }
+      if (state.followScan && state.followScan.pendingAutoScanAt) {
+        state.followScan = { ...state.followScan, pendingAutoScanAt: 0 };
+        saveFollowScan(state.followScan);
+      }
+      showToast('已自动开始缓慢扫描，可随时点底部「停止滚动」');
+      setTimeout(() => {
+        if (isFollowingPage() && !followChecker.autoScrollTimer) {
+          startFollowAutoScroll();
+        }
+      }, 900);
+    }
   }
 
   function showToast(message) {

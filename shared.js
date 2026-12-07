@@ -13,7 +13,8 @@
     updatedAt: 0,
     totalScanned: 0,
     mutualCount: 0,
-    nonMutuals: []
+    nonMutuals: [],
+    pendingAutoScanAt: 0
   };
 
   const DEFAULT_SETTINGS = {
@@ -156,7 +157,8 @@
               updatedAt: Number(rawScan.updatedAt) || 0,
               totalScanned: Number(rawScan.totalScanned) || 0,
               mutualCount: Number(rawScan.mutualCount) || 0,
-              nonMutuals: Array.isArray(rawScan.nonMutuals) ? rawScan.nonMutuals : []
+              nonMutuals: Array.isArray(rawScan.nonMutuals) ? rawScan.nonMutuals : [],
+              pendingAutoScanAt: Number(rawScan.pendingAutoScanAt) || 0
             };
             resolve({ users, presets, settings, posts, followScan });
           }

@@ -42,7 +42,7 @@
   const postFilterBar = document.getElementById('post-filter-bar');
   const postList = document.getElementById('post-list');
   const followSummary = document.getElementById('follow-summary');
-  const openFollowingLink = document.getElementById('open-following-link');
+  const startFollowScanBtn = document.getElementById('start-follow-scan-btn');
   const clearFollowBtn = document.getElementById('clear-follow-btn');
   const followSearchInput = document.getElementById('follow-search-input');
   const followFilterBar = document.getElementById('follow-filter-bar');
@@ -450,10 +450,6 @@
 
   function renderFollowTab() {
     const scan = state.followScan || DEFAULT_FOLLOW_SCAN;
-    const myHandle = scan.myHandle || '';
-    openFollowingLink.href = myHandle
-      ? `https://x.com/${encodeURIComponent(myHandle)}/following`
-      : 'https://x.com/following';
 
     const allNonMutuals = Array.isArray(scan.nonMutuals) ? scan.nonMutuals : [];
     const verifiedList = allNonMutuals.filter((r) => r.verified);
@@ -500,7 +496,7 @@
       followList.innerHTML = `
         <div class="empty-state">
           ${scan.totalScanned === 0
-            ? '点击右上角「去关注页扫描 ↗」打开你的 X 关注列表，<br/>向下滚动（或点底部「缓慢扫描」），未互关博主会自动汇总到这里。'
+            ? '点击右上角「一键扫描」即可自动打开你的 X 关注页并开始缓慢扫描，<br/>未互关博主会自动汇总到这里。'
             : '当前筛选条件下没有未互关博主。'}
         </div>
       `;
@@ -535,6 +531,19 @@
   followSearchInput.addEventListener('input', (e) => {
     followSearchQuery = e.target.value || '';
     renderFollowTab();
+  });
+
+  startFollowScanBtn.addEventListener('click', async () => {
+    const myHandle = (state.followScan && state.followScan.myHandle) || '';
+    state.followScan = {
+      ...(state.followScan || DEFAULT_FOLLOW_SCAN),
+      pendingAutoScanAt: Date.now()
+    };
+    await saveFollowScan(state.followScan);
+    const targetUrl = myHandle
+      ? `https://x.com/${encodeURIComponent(myHandle)}/following#xtag-autoscan=1`
+      : 'https://x.com/following#xtag-autoscan=1';
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
   });
 
   clearFollowBtn.addEventListener('click', async () => {
