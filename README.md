@@ -15,7 +15,7 @@ A lightweight, local-first browser extension (Manifest V3) for **X (Twitter)** w
   - Block a specific user directly from the in-page tag popover, or enable global blocking for any tag in the extension popup (**Tag Management**).
   - Completely hides blocked accounts' tweets, replies, and user recommendation cells locally.
 - **One-Click Official X Block**: Manually trigger X's native Block action right from the popover (uses X's native UI menu only—no bulk automation, no private API calls). Officially blocked accounts are tracked in a dedicated **Official Blocked** tab and automatically sync when you unblock them on X.
-- **Star & Revisit Posts from Tagged Authors**: Tweets by already-tagged authors show a compact star button (`☆` / `★`) next to their tags so you can bookmark standout posts and filter them later by author tag in the **Posts** (`文章`) tab.
+- **Star & Revisit Posts from Tagged Authors**: Tweets and X Articles by tagged authors show a star button (`☆` / `★`) before their tags (and inside the tag popover). Starred posts are grouped under collapsible author cards in the **Posts** (`文章`) tab and can be filtered by author tag or searched anytime.
 - **Unified Popup & JSON Backup**: Search and filter tagged accounts, revoke individual tags with one click (`×`), and export/import your data (including starred posts) as JSON anytime.
 
 ## Installation (Chrome / Edge / Arc / Brave)
