@@ -2,7 +2,6 @@
   "manifest_version": 3,
   "name": "X 博主评价与标签助手 (X User Tagger)",
   "version": "1.0.0",
-  "author": "Loqz99156 (https://x.com/Loqz99156)",
   "homepage_url": "https://github.com/loqz99156/x-user-tagger",
   "description": "在 X (Twitter) 上为博主添加自定义评价标签、备注与按博主/按标签屏蔽，刷到即可一眼识别优质博主或胡说八道。",
   "permissions": [

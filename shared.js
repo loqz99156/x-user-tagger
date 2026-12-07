@@ -61,59 +61,107 @@
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
+  function hasValidRuntime() {
+    try {
+      return Boolean(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && chrome.storage && chrome.storage.local);
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function loadState() {
+    if (!hasValidRuntime()) {
+      return {
+        users: {},
+        presets: DEFAULT_PRESETS.slice(),
+        settings: { ...DEFAULT_SETTINGS }
+      };
+    }
+
     return new Promise((resolve) => {
-      chrome.storage.local.get(
-        [STORAGE_KEYS.USERS, STORAGE_KEYS.PRESETS, STORAGE_KEYS.SETTINGS],
-        (res) => {
-          const users = res[STORAGE_KEYS.USERS] && typeof res[STORAGE_KEYS.USERS] === 'object'
-            ? res[STORAGE_KEYS.USERS]
-            : {};
-          let presets = Array.isArray(res[STORAGE_KEYS.PRESETS]) && res[STORAGE_KEYS.PRESETS].length > 0
-            ? res[STORAGE_KEYS.PRESETS].flatMap((p) => {
-                if (p && p.id === 'preset_watch') {
-                  return [];
-                }
-                if (p && p.id === 'preset_nonsense' && p.label === '胡说八道博主') {
-                  return [{ ...p, label: '胡说八道' }];
-                }
-                if (p && p.id === 'preset_spam' && p.label === '营销号/搬运') {
-                  return [
-                    { ...p, label: '营销号' },
-                    { id: 'preset_repost', label: '搬运', color: '#14b8a6' }
-                  ];
-                }
-                return [p];
-              })
-            : DEFAULT_PRESETS.slice();
-          const rawSettings = res[STORAGE_KEYS.SETTINGS] && typeof res[STORAGE_KEYS.SETTINGS] === 'object'
-            ? res[STORAGE_KEYS.SETTINGS]
-            : {};
-          const settings = {
-            blockedTags: Array.isArray(rawSettings.blockedTags) ? rawSettings.blockedTags : [],
-            hideMode: rawSettings.hideMode === 'hide' ? 'hide' : 'collapse'
-          };
-          resolve({ users, presets, settings });
-        }
-      );
+      try {
+        chrome.storage.local.get(
+          [STORAGE_KEYS.USERS, STORAGE_KEYS.PRESETS, STORAGE_KEYS.SETTINGS],
+          (res) => {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              resolve({
+                users: {},
+                presets: DEFAULT_PRESETS.slice(),
+                settings: { ...DEFAULT_SETTINGS }
+              });
+              return;
+            }
+            const safeRes = res || {};
+            const users = safeRes[STORAGE_KEYS.USERS] && typeof safeRes[STORAGE_KEYS.USERS] === 'object'
+              ? safeRes[STORAGE_KEYS.USERS]
+              : {};
+            let presets = Array.isArray(safeRes[STORAGE_KEYS.PRESETS]) && safeRes[STORAGE_KEYS.PRESETS].length > 0
+              ? safeRes[STORAGE_KEYS.PRESETS].flatMap((p) => {
+                  if (p && p.id === 'preset_watch') {
+                    return [];
+                  }
+                  if (p && p.id === 'preset_nonsense' && p.label === '胡说八道博主') {
+                    return [{ ...p, label: '胡说八道' }];
+                  }
+                  if (p && p.id === 'preset_spam' && p.label === '营销号/搬运') {
+                    return [
+                      { ...p, label: '营销号' },
+                      { id: 'preset_repost', label: '搬运', color: '#14b8a6' }
+                    ];
+                  }
+                  return [p];
+                })
+              : DEFAULT_PRESETS.slice();
+            const rawSettings = safeRes[STORAGE_KEYS.SETTINGS] && typeof safeRes[STORAGE_KEYS.SETTINGS] === 'object'
+              ? safeRes[STORAGE_KEYS.SETTINGS]
+              : {};
+            const settings = {
+              blockedTags: Array.isArray(rawSettings.blockedTags) ? rawSettings.blockedTags : [],
+              hideMode: rawSettings.hideMode === 'hide' ? 'hide' : 'collapse'
+            };
+            resolve({ users, presets, settings });
+          }
+        );
+      } catch (_) {
+        resolve({
+          users: {},
+          presets: DEFAULT_PRESETS.slice(),
+          settings: { ...DEFAULT_SETTINGS }
+        });
+      }
     });
   }
 
   async function saveUsers(users) {
+    if (!hasValidRuntime()) return;
     return new Promise((resolve) => {
-      chrome.storage.local.set({ [STORAGE_KEYS.USERS]: users }, resolve);
+      try {
+        chrome.storage.local.set({ [STORAGE_KEYS.USERS]: users }, () => resolve());
+      } catch (_) {
+        resolve();
+      }
     });
   }
 
   async function savePresets(presets) {
+    if (!hasValidRuntime()) return;
     return new Promise((resolve) => {
-      chrome.storage.local.set({ [STORAGE_KEYS.PRESETS]: presets }, resolve);
+      try {
+        chrome.storage.local.set({ [STORAGE_KEYS.PRESETS]: presets }, () => resolve());
+      } catch (_) {
+        resolve();
+      }
     });
   }
 
   async function saveSettings(settings) {
+    if (!hasValidRuntime()) return;
     return new Promise((resolve) => {
-      chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: settings }, resolve);
+      try {
+        chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: settings }, () => resolve());
+      } catch (_) {
+        resolve();
+      }
     });
   }
 
