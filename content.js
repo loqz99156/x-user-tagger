@@ -669,7 +669,10 @@
             ...state.presets,
             { id: 'preset_' + Date.now(), label, color: selectedColor }
           ];
-          await savePresets(state.presets);
+          const ok = await savePresets(state.presets);
+          if (!ok) {
+            showToast('插件刚更新过，请先刷新当前 X 页面后再操作');
+          }
         }
         renderPopover();
       };
@@ -734,7 +737,10 @@
         }
 
         state.users = nextUsers;
-        await saveUsers(state.users);
+        const ok = await saveUsers(state.users);
+        if (!ok) {
+          showToast('插件刚更新过，请先刷新当前 X 页面后再保存');
+        }
       };
 
       const starPostBtn = popover.querySelector('#xtag-star-post-btn');

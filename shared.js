@@ -114,6 +114,20 @@
                   return [p];
                 })
               : DEFAULT_PRESETS.slice();
+            const existingPresetLabels = new Set(presets.map((p) => p && p.label));
+            Object.values(users).forEach((u) => {
+              if (!u || !Array.isArray(u.tags)) return;
+              u.tags.forEach((t) => {
+                if (t && t.label && !existingPresetLabels.has(t.label)) {
+                  existingPresetLabels.add(t.label);
+                  presets.push({
+                    id: 'preset_sync_' + Math.random().toString(36).slice(2, 8),
+                    label: t.label,
+                    color: t.color || COLOR_PALETTE[0]
+                  });
+                }
+              });
+            });
             const rawSettings = safeRes[STORAGE_KEYS.SETTINGS] && typeof safeRes[STORAGE_KEYS.SETTINGS] === 'object'
               ? safeRes[STORAGE_KEYS.SETTINGS]
               : {};
@@ -138,45 +152,53 @@
   }
 
   async function saveUsers(users) {
-    if (!hasValidRuntime()) return;
+    if (!hasValidRuntime()) return false;
     return new Promise((resolve) => {
       try {
-        chrome.storage.local.set({ [STORAGE_KEYS.USERS]: users }, () => resolve());
+        chrome.storage.local.set({ [STORAGE_KEYS.USERS]: users }, () => {
+          resolve(!(chrome.runtime && chrome.runtime.lastError));
+        });
       } catch (_) {
-        resolve();
+        resolve(false);
       }
     });
   }
 
   async function savePresets(presets) {
-    if (!hasValidRuntime()) return;
+    if (!hasValidRuntime()) return false;
     return new Promise((resolve) => {
       try {
-        chrome.storage.local.set({ [STORAGE_KEYS.PRESETS]: presets }, () => resolve());
+        chrome.storage.local.set({ [STORAGE_KEYS.PRESETS]: presets }, () => {
+          resolve(!(chrome.runtime && chrome.runtime.lastError));
+        });
       } catch (_) {
-        resolve();
+        resolve(false);
       }
     });
   }
 
   async function saveSettings(settings) {
-    if (!hasValidRuntime()) return;
+    if (!hasValidRuntime()) return false;
     return new Promise((resolve) => {
       try {
-        chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: settings }, () => resolve());
+        chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: settings }, () => {
+          resolve(!(chrome.runtime && chrome.runtime.lastError));
+        });
       } catch (_) {
-        resolve();
+        resolve(false);
       }
     });
   }
 
   async function savePosts(posts) {
-    if (!hasValidRuntime()) return;
+    if (!hasValidRuntime()) return false;
     return new Promise((resolve) => {
       try {
-        chrome.storage.local.set({ [STORAGE_KEYS.POSTS]: posts }, () => resolve());
+        chrome.storage.local.set({ [STORAGE_KEYS.POSTS]: posts }, () => {
+          resolve(!(chrome.runtime && chrome.runtime.lastError));
+        });
       } catch (_) {
-        resolve();
+        resolve(false);
       }
     });
   }
