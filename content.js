@@ -179,24 +179,6 @@
     const isManualBlocked = Boolean(record && record.blocked);
 
     if (hasTags || isManualBlocked) {
-      // 已有标签的博主：把星标按钮放在标签最左侧，紧跟时间后面，避免被 X 用户名行 overflow: hidden 裁切
-      if (hasTags && tweetInfo) {
-        const starBtn = document.createElement('button');
-        starBtn.type = 'button';
-        starBtn.className = `xtag-star-btn ${isStarred ? 'is-starred' : ''}`;
-        starBtn.textContent = isStarred ? '★' : '☆';
-        starBtn.title = isStarred ? '已标记这篇文章（点击取消）' : '标记这篇文章，方便以后回看';
-        starBtn.addEventListener('pointerdown', stopBubble);
-        starBtn.addEventListener('mousedown', stopBubble);
-        starBtn.addEventListener('click', async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          await toggleStarPost(tweetInfo);
-          scheduleScan();
-        });
-        wrap.appendChild(starBtn);
-      }
-
       const badgesToRender = hasTags
         ? record.tags
         : [{ label: '已屏蔽', color: '#ef4444' }];
@@ -237,6 +219,24 @@
 
         wrap.appendChild(badge);
       });
+
+      // 已有标签的博主：把星标按钮放在标签右侧
+      if (hasTags && tweetInfo) {
+        const starBtn = document.createElement('button');
+        starBtn.type = 'button';
+        starBtn.className = `xtag-star-btn ${isStarred ? 'is-starred' : ''}`;
+        starBtn.textContent = isStarred ? '★' : '☆';
+        starBtn.title = isStarred ? '已标记这篇文章（点击取消）' : '标记这篇文章，方便以后回看';
+        starBtn.addEventListener('pointerdown', stopBubble);
+        starBtn.addEventListener('mousedown', stopBubble);
+        starBtn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          await toggleStarPost(tweetInfo);
+          scheduleScan();
+        });
+        wrap.appendChild(starBtn);
+      }
     } else {
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
