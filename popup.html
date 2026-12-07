@@ -23,30 +23,36 @@
 
   <main class="main">
     <!-- Tab 1: 已标记博主 -->
-    <section class="tab-panel is-active" id="tab-users">
-      <div class="search-bar">
-        <input type="text" id="search-input" placeholder="搜索 @用户名、昵称、标签或备注..." />
+    <section class="tab-panel tab-panel-fixed is-active" id="tab-users">
+      <div class="panel-top">
+        <div class="search-bar">
+          <input type="text" id="search-input" placeholder="搜索 @用户名、昵称、标签或备注..." />
+        </div>
+        <div class="filter-bar" id="filter-bar"></div>
       </div>
-      <div class="filter-bar" id="filter-bar"></div>
-      <div class="user-list" id="user-list"></div>
+      <div class="user-list panel-scroll" id="user-list"></div>
     </section>
 
     <!-- Tab 2: 收藏文章 -->
-    <section class="tab-panel" id="tab-posts">
-      <div class="search-bar">
-        <input type="text" id="post-search-input" placeholder="搜索博主、标签或文章内容..." />
+    <section class="tab-panel tab-panel-fixed" id="tab-posts">
+      <div class="panel-top">
+        <div class="search-bar">
+          <input type="text" id="post-search-input" placeholder="搜索博主、标签或文章内容..." />
+        </div>
+        <div class="filter-bar" id="post-filter-bar"></div>
       </div>
-      <div class="filter-bar" id="post-filter-bar"></div>
-      <div class="user-list" id="post-list"></div>
+      <div class="user-list panel-scroll" id="post-list"></div>
     </section>
 
     <!-- Tab 3: 官方拉黑 -->
-    <section class="tab-panel" id="tab-official">
-      <div class="official-toolbar">
-        <span class="official-summary" id="official-summary">已记录 0 位官方拉黑博主</span>
-        <a class="header-link" href="https://x.com/settings/blocked/all" target="_blank" rel="noopener noreferrer">X 官方黑名单 ↗</a>
+    <section class="tab-panel tab-panel-fixed" id="tab-official">
+      <div class="panel-top">
+        <div class="official-toolbar">
+          <span class="official-summary" id="official-summary">已记录 0 位官方拉黑博主</span>
+          <a class="header-link" href="https://x.com/settings/blocked/all" target="_blank" rel="noopener noreferrer">X 官方黑名单 ↗</a>
+        </div>
       </div>
-      <div class="user-list" id="official-list"></div>
+      <div class="user-list panel-scroll" id="official-list"></div>
     </section>
 
     <!-- Tab 3: 标签管理 -->

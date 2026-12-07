@@ -100,6 +100,8 @@ body {
   min-height: 0;
   overflow-y: auto;
   padding: 12px 14px 16px;
+  display: flex;
+  flex-direction: column;
 }
 
 .tab-panel {
@@ -108,6 +110,34 @@ body {
 
 .tab-panel.is-active {
   display: block;
+}
+
+.tab-panel.tab-panel-fixed.is-active {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel-top {
+  flex-shrink: 0;
+  background: #0f1419;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #22262a;
+  margin-bottom: 10px;
+}
+
+.panel-top .filter-bar,
+.panel-top .official-toolbar {
+  margin-bottom: 0;
+}
+
+.panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .search-bar {
