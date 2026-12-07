@@ -3,7 +3,8 @@
   const STORAGE_KEYS = {
     USERS: 'xtag_users_v1',
     PRESETS: 'xtag_presets_v1',
-    SETTINGS: 'xtag_settings_v1'
+    SETTINGS: 'xtag_settings_v1',
+    POSTS: 'xtag_posts_v1'
   };
 
   const DEFAULT_SETTINGS = {
@@ -73,20 +74,22 @@
       return {
         users: {},
         presets: DEFAULT_PRESETS.slice(),
-        settings: { ...DEFAULT_SETTINGS }
+        settings: { ...DEFAULT_SETTINGS },
+        posts: {}
       };
     }
 
     return new Promise((resolve) => {
       try {
         chrome.storage.local.get(
-          [STORAGE_KEYS.USERS, STORAGE_KEYS.PRESETS, STORAGE_KEYS.SETTINGS],
+          [STORAGE_KEYS.USERS, STORAGE_KEYS.PRESETS, STORAGE_KEYS.SETTINGS, STORAGE_KEYS.POSTS],
           (res) => {
             if (chrome.runtime && chrome.runtime.lastError) {
               resolve({
                 users: {},
                 presets: DEFAULT_PRESETS.slice(),
-                settings: { ...DEFAULT_SETTINGS }
+                settings: { ...DEFAULT_SETTINGS },
+                posts: {}
               });
               return;
             }
@@ -117,14 +120,18 @@
             const settings = {
               blockedTags: Array.isArray(rawSettings.blockedTags) ? rawSettings.blockedTags : []
             };
-            resolve({ users, presets, settings });
+            const posts = safeRes[STORAGE_KEYS.POSTS] && typeof safeRes[STORAGE_KEYS.POSTS] === 'object'
+              ? safeRes[STORAGE_KEYS.POSTS]
+              : {};
+            resolve({ users, presets, settings, posts });
           }
         );
       } catch (_) {
         resolve({
           users: {},
           presets: DEFAULT_PRESETS.slice(),
-          settings: { ...DEFAULT_SETTINGS }
+          settings: { ...DEFAULT_SETTINGS },
+          posts: {}
         });
       }
     });
@@ -163,6 +170,17 @@
     });
   }
 
+  async function savePosts(posts) {
+    if (!hasValidRuntime()) return;
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.set({ [STORAGE_KEYS.POSTS]: posts }, () => resolve());
+      } catch (_) {
+        resolve();
+      }
+    });
+  }
+
   global.XTagShared = {
     STORAGE_KEYS,
     DEFAULT_PRESETS,
@@ -174,6 +192,7 @@
     loadState,
     saveUsers,
     savePresets,
-    saveSettings
+    saveSettings,
+    savePosts
   };
 })(typeof window !== 'undefined' ? window : globalThis);

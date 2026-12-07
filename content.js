@@ -8,7 +8,8 @@
     hexToRgba,
     loadState,
     saveUsers,
-    savePresets
+    savePresets,
+    savePosts
   } = window.XTagShared;
 
   const RESERVED_PATHS = new Set([
@@ -21,7 +22,8 @@
     presets: [],
     settings: {
       blockedTags: []
-    }
+    },
+    posts: {}
   };
 
   let scanScheduled = false;
@@ -87,13 +89,75 @@
     return '@' + handle;
   }
 
-  function buildWrapContent(wrap, handle, displayName) {
+  function extractTweetInfo(article, handle, displayName) {
+    if (!article) return null;
+
+    let tweetId = null;
+    let url = '';
+
+    // 1. 优先从本推文的 <time> 所在链接提取 status ID
+    const timeLinks = article.querySelectorAll('a[href*="/status/"]');
+    for (const a of timeLinks) {
+      if (a.closest('article[data-testid="tweet"]') !== article) continue;
+      const href = a.getAttribute('href') || '';
+      const m = href.match(/\/([A-Za-z0-9_]{1,15})\/status\/(\d+)/);
+      if (m) {
+        tweetId = m[2];
+        url = `https://x.com/${m[1]}/status/${m[2]}`;
+        if (a.querySelector('time')) break;
+      }
+    }
+
+    // 2. 推文详情页主贴兜底从当前 URL 提取
+    if (!tweetId) {
+      const m = location.pathname.match(/\/([A-Za-z0-9_]{1,15})\/status\/(\d+)/);
+      if (m && normalizeHandle(m[1]) === handle) {
+        tweetId = m[2];
+        url = `https://x.com/${m[1]}/status/${m[2]}`;
+      }
+    }
+
+    if (!tweetId) return null;
+
+    // 提取推文正文摘要（避开嵌套引用推文）
+    let text = '';
+    const textEls = article.querySelectorAll('[data-testid="tweetText"]');
+    for (const el of textEls) {
+      if (el.closest('article[data-testid="tweet"]') === article) {
+        text = (el.textContent || '').trim();
+        if (text) break;
+      }
+    }
+    if (!text) {
+      const articleTitle = article.querySelector('[data-testid="twitter-article-title"]');
+      if (articleTitle) text = (articleTitle.textContent || '').trim();
+    }
+    if (!text) {
+      text = '（图片 / 视频 / 卡片推文）';
+    }
+    if (text.length > 160) {
+      text = text.slice(0, 160) + '…';
+    }
+
+    return {
+      id: tweetId,
+      url,
+      handle,
+      displayName: displayName || '@' + handle,
+      text
+    };
+  }
+
+  function buildWrapContent(wrap, handle, displayName, tweetInfo) {
     const record = state.users[handle];
     const dark = isDarkTheme();
+    const isStarred = Boolean(tweetInfo && state.posts && state.posts[tweetInfo.id]);
     const sig = JSON.stringify({
       h: handle,
       n: displayName || '',
       d: dark,
+      tid: tweetInfo ? tweetInfo.id : '',
+      st: isStarred,
       r: record ? { tags: record.tags || [], note: record.note || '', blocked: Boolean(record.blocked) } : null
     });
 
@@ -155,6 +219,38 @@
 
         wrap.appendChild(badge);
       });
+
+      // 已有标签的博主：在推文标签旁显示星标按钮，方便标记这篇推文日后回看
+      if (hasTags && tweetInfo) {
+        const starBtn = document.createElement('button');
+        starBtn.type = 'button';
+        starBtn.className = `xtag-star-btn ${isStarred ? 'is-starred' : ''}`;
+        starBtn.textContent = isStarred ? '★' : '☆';
+        starBtn.title = isStarred ? '已标记这篇文章（点击取消）' : '标记这篇文章，方便以后回看';
+        starBtn.addEventListener('pointerdown', stopBubble);
+        starBtn.addEventListener('mousedown', stopBubble);
+        starBtn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const nextPosts = { ...(state.posts || {}) };
+          if (nextPosts[tweetInfo.id]) {
+            delete nextPosts[tweetInfo.id];
+            state.posts = nextPosts;
+            await savePosts(state.posts);
+            showToast('已取消标记这篇文章');
+          } else {
+            nextPosts[tweetInfo.id] = {
+              ...tweetInfo,
+              savedAt: Date.now()
+            };
+            state.posts = nextPosts;
+            await savePosts(state.posts);
+            showToast('已标记文章，可在右上角「文章」页随时回看');
+          }
+          scheduleScan();
+        });
+        wrap.appendChild(starBtn);
+      }
     } else {
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
@@ -246,7 +342,8 @@
       }
     }
 
-    buildWrapContent(wrap, handle, displayName);
+    const tweetInfo = isMainTweetHeader && article ? extractTweetInfo(article, handle, displayName) : null;
+    buildWrapContent(wrap, handle, displayName, tweetInfo);
 
     // 处理屏蔽逻辑（按博主生效：推文、回复及用户推荐列表均同步生效）
     const record = state.users[handle];
@@ -847,6 +944,10 @@
         state.settings = {
           blockedTags: Array.isArray(raw.blockedTags) ? raw.blockedTags : []
         };
+        scheduleScan();
+      }
+      if (changes[STORAGE_KEYS.POSTS]) {
+        state.posts = changes[STORAGE_KEYS.POSTS].newValue || {};
         scheduleScan();
       }
     });

@@ -409,6 +409,53 @@ body {
   align-items: center;
 }
 
+.post-count-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  cursor: pointer;
+}
+
+.post-count-btn:hover {
+  background: rgba(245, 158, 11, 0.28);
+}
+
+.post-snippet {
+  display: block;
+  margin-top: 7px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #d1d5db;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  padding: 7px 9px;
+  word-break: break-word;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.post-snippet:hover {
+  background: rgba(29, 155, 240, 0.1);
+  color: #ffffff;
+}
+
+.post-meta {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #71767b;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 .blocked-pill {
   display: inline-flex;
   align-items: center;

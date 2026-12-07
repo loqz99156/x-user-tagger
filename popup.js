@@ -9,7 +9,8 @@
     loadState,
     saveUsers,
     savePresets,
-    saveSettings
+    saveSettings,
+    savePosts
   } = window.XTagShared;
 
   let state = {
@@ -17,17 +18,23 @@
     presets: [],
     settings: {
       blockedTags: []
-    }
+    },
+    posts: {}
   };
 
   let activeFilter = '__ALL__';
   let searchQuery = '';
+  let activePostFilter = '__ALL__';
+  let postSearchQuery = '';
   let selectedPresetColor = COLOR_PALETTE[0];
 
   const totalCountEl = document.getElementById('total-count');
   const searchInput = document.getElementById('search-input');
   const filterBar = document.getElementById('filter-bar');
   const userList = document.getElementById('user-list');
+  const postSearchInput = document.getElementById('post-search-input');
+  const postFilterBar = document.getElementById('post-filter-bar');
+  const postList = document.getElementById('post-list');
   const officialSummary = document.getElementById('official-summary');
   const officialList = document.getElementById('official-list');
   const presetPalette = document.getElementById('preset-palette');
@@ -40,14 +47,17 @@
   const importFileInput = document.getElementById('import-file');
   const backupStatus = document.getElementById('backup-status');
 
+  function switchTab(target) {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === target));
+    document.querySelectorAll('.tab-panel').forEach((panel) => {
+      panel.classList.toggle('is-active', panel.id === `tab-${target}`);
+    });
+  }
+
   // 切换顶部 Tab
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const target = btn.dataset.tab;
-      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
-      document.querySelectorAll('.tab-panel').forEach((panel) => {
-        panel.classList.toggle('is-active', panel.id === `tab-${target}`);
-      });
+      switchTab(btn.dataset.tab);
     });
   });
 
@@ -135,12 +145,23 @@
       return;
     }
 
+    const postCountByHandle = new Map();
+    Object.values(state.posts || {}).forEach((p) => {
+      if (p && p.handle) {
+        postCountByHandle.set(p.handle, (postCountByHandle.get(p.handle) || 0) + 1);
+      }
+    });
+
     userList.innerHTML = filtered.map((u) => {
       const isLocalBlocked = Boolean(u.blocked) || (u.tags || []).some((t) => blockedSet.has(t.label));
       const isOfficialBlocked = Boolean(u.officialBlocked);
+      const savedPostCount = postCountByHandle.get(u.handle) || 0;
       const statusBadge = isOfficialBlocked
         ? '<span class="blocked-pill is-official">官方已拉黑</span>'
         : (isLocalBlocked ? '<span class="blocked-pill">已屏蔽</span>' : '');
+      const postCountHtml = savedPostCount > 0
+        ? `<button type="button" class="post-count-btn js-view-user-posts" data-handle="${escapeHtml(u.handle)}" title="查看该博主被标记的 ${savedPostCount} 篇文章">★ ${savedPostCount}篇</button>`
+        : '';
       const tagsHtml = (u.tags || []).map((t) => {
         const color = t.color || '#3b82f6';
         return `
@@ -156,7 +177,7 @@
           <div class="user-item-top">
             <a class="user-link" href="https://x.com/${encodeURIComponent(u.handle)}" target="_blank" rel="noopener noreferrer">
               <span class="user-name">${escapeHtml(u.displayName || '@' + u.handle)}${statusBadge}</span>
-              <span class="user-handle">@${escapeHtml(u.handle)}</span>
+              <span class="user-handle">@${escapeHtml(u.handle)}${postCountHtml}</span>
             </a>
             <div class="user-actions">
               <button type="button" class="icon-btn js-toggle-block-user ${u.blocked ? 'is-blocked' : ''}" title="切换是否屏蔽该博主">
@@ -170,6 +191,19 @@
         </div>
       `;
     }).join('');
+
+    userList.querySelectorAll('.js-view-user-posts').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const handle = btn.dataset.handle;
+        activePostFilter = '__ALL__';
+        postSearchQuery = '@' + handle;
+        postSearchInput.value = '@' + handle;
+        renderPostsTab();
+        switchTab('posts');
+      });
+    });
 
     userList.querySelectorAll('.js-remove-tag').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -228,6 +262,122 @@
       });
     });
   }
+
+  function formatShortDate(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function renderPostsTab() {
+    const allPosts = Object.values(state.posts || {}).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+
+    // 按作者当前标签统计可筛选分类
+    const tagCounts = new Map();
+    allPosts.forEach((p) => {
+      const user = state.users[p.handle];
+      const tags = (user && user.tags) || [];
+      tags.forEach((t) => {
+        tagCounts.set(t.label, (tagCounts.get(t.label) || 0) + 1);
+      });
+    });
+    const sortedTagCounts = Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1]);
+
+    if (activePostFilter !== '__ALL__' && !sortedTagCounts.some(([label]) => label === activePostFilter)) {
+      activePostFilter = '__ALL__';
+    }
+
+    postFilterBar.innerHTML = `
+      <button type="button" class="filter-pill ${activePostFilter === '__ALL__' ? 'is-active' : ''}" data-filter="__ALL__">
+        全部 (${allPosts.length})
+      </button>
+      ${sortedTagCounts.map(([label, count]) => `
+        <button type="button" class="filter-pill ${activePostFilter === label ? 'is-active' : ''}" data-filter="${escapeHtml(label)}">
+          ${escapeHtml(label)} (${count})
+        </button>
+      `).join('')}
+    `;
+
+    postFilterBar.querySelectorAll('.filter-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        activePostFilter = pill.dataset.filter;
+        renderPostsTab();
+      });
+    });
+
+    const q = postSearchQuery.trim().toLowerCase().replace(/^@/, '');
+    const filtered = allPosts.filter((p) => {
+      const user = state.users[p.handle];
+      const tags = (user && user.tags) || [];
+      if (activePostFilter !== '__ALL__') {
+        if (!tags.some((t) => t.label === activePostFilter)) return false;
+      }
+      if (!q) return true;
+      const inHandle = (p.handle || '').toLowerCase().includes(q);
+      const inName = (p.displayName || (user && user.displayName) || '').toLowerCase().includes(q);
+      const inText = (p.text || '').toLowerCase().includes(q);
+      const inTags = tags.some((t) => t.label.toLowerCase().includes(q));
+      return inHandle || inName || inText || inTags;
+    });
+
+    if (filtered.length === 0) {
+      postList.innerHTML = `
+        <div class="empty-state">
+          ${allPosts.length === 0
+            ? '还没有标记任何文章。<br/>在 X 上刷到已打标签博主的推文时，点击标签旁的「☆」即可收藏到这里方便日后回看。'
+            : '没有找到符合条件的标记文章。'}
+        </div>
+      `;
+      return;
+    }
+
+    postList.innerHTML = filtered.map((p) => {
+      const user = state.users[p.handle];
+      const tags = (user && user.tags) || [];
+      const tagsHtml = tags.map((t) => {
+        const color = t.color || '#3b82f6';
+        return `<span class="tag-pill" style="background:${hexToRgba(color, 0.2)};border-color:${hexToRgba(color, 0.5)};color:#f8fafc;">${escapeHtml(t.label)}</span>`;
+      }).join('');
+
+      return `
+        <div class="user-item" data-post-id="${escapeHtml(p.id)}">
+          <div class="user-item-top">
+            <a class="user-link" href="https://x.com/${encodeURIComponent(p.handle)}" target="_blank" rel="noopener noreferrer">
+              <span class="user-name">${escapeHtml((user && user.displayName) || p.displayName || '@' + p.handle)}</span>
+              <span class="user-handle">@${escapeHtml(p.handle)}</span>
+            </a>
+            <div class="user-actions">
+              <a class="icon-btn icon-btn-link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">原文 ↗</a>
+              <button type="button" class="icon-btn is-danger js-delete-post" title="取消标记这篇文章">移除</button>
+            </div>
+          </div>
+          ${tagsHtml ? `<div class="user-tags">${tagsHtml}</div>` : ''}
+          <a class="post-snippet" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.text || '查看原文')}</a>
+          <div class="post-meta">
+            <span>标记于 ${escapeHtml(formatShortDate(p.savedAt))}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    postList.querySelectorAll('.js-delete-post').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.closest('.user-item').dataset.postId;
+        const nextPosts = { ...(state.posts || {}) };
+        delete nextPosts[id];
+        state.posts = nextPosts;
+        await savePosts(state.posts);
+        renderPostsTab();
+        renderUsersTab();
+      });
+    });
+  }
+
+  postSearchInput.addEventListener('input', (e) => {
+    postSearchQuery = e.target.value || '';
+    renderPostsTab();
+  });
 
   function renderOfficialTab() {
     const officialUsers = Object.values(state.users)
@@ -401,7 +551,8 @@
       exportedAt: new Date().toISOString(),
       presets: state.presets,
       settings: state.settings,
-      users: state.users
+      users: state.users,
+      posts: state.posts || {}
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -463,9 +614,29 @@
         await saveSettings(state.settings);
       }
 
+      if (data.posts && typeof data.posts === 'object') {
+        const mergedPosts = { ...(state.posts || {}) };
+        for (const [rawId, p] of Object.entries(data.posts)) {
+          const id = String((p && p.id) || rawId || '').trim();
+          const handle = normalizeHandle(p && p.handle);
+          if (!id || !handle) continue;
+          mergedPosts[id] = {
+            id,
+            url: (p && p.url) || `https://x.com/${handle}/status/${id}`,
+            handle,
+            displayName: (p && p.displayName) || '@' + handle,
+            text: (p && p.text) || '',
+            savedAt: (p && p.savedAt) || Date.now()
+          };
+        }
+        state.posts = mergedPosts;
+        await savePosts(state.posts);
+      }
+
       state.users = mergedUsers;
       await saveUsers(state.users);
       renderUsersTab();
+      renderPostsTab();
       renderOfficialTab();
       renderPresetsTab();
 
@@ -482,6 +653,7 @@
   async function init() {
     state = await loadState();
     renderUsersTab();
+    renderPostsTab();
     renderOfficialTab();
     renderPresetsTab();
 
@@ -489,6 +661,7 @@
       if (area !== 'local') return;
       state = await loadState();
       renderUsersTab();
+      renderPostsTab();
       renderOfficialTab();
       renderPresetsTab();
     });

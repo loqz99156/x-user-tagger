@@ -14,6 +14,7 @@
     </div>
     <nav class="tabs">
       <button type="button" class="tab-btn is-active" data-tab="users">已标记</button>
+      <button type="button" class="tab-btn" data-tab="posts">文章</button>
       <button type="button" class="tab-btn" data-tab="official">官方拉黑</button>
       <button type="button" class="tab-btn" data-tab="presets">标签管理</button>
       <button type="button" class="tab-btn" data-tab="backup">备份</button>
@@ -30,7 +31,16 @@
       <div class="user-list" id="user-list"></div>
     </section>
 
-    <!-- Tab 2: 官方拉黑 -->
+    <!-- Tab 2: 收藏文章 -->
+    <section class="tab-panel" id="tab-posts">
+      <div class="search-bar">
+        <input type="text" id="post-search-input" placeholder="搜索博主、标签或文章内容..." />
+      </div>
+      <div class="filter-bar" id="post-filter-bar"></div>
+      <div class="user-list" id="post-list"></div>
+    </section>
+
+    <!-- Tab 3: 官方拉黑 -->
     <section class="tab-panel" id="tab-official">
       <div class="official-toolbar">
         <span class="official-summary" id="official-summary">已记录 0 位官方拉黑博主</span>
