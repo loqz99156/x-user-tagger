@@ -457,6 +457,7 @@
       activePopoverCleanup();
       activePopoverCleanup = null;
     }
+    document.querySelectorAll('.xtag-popover, .xtag-popover-backdrop').forEach((el) => el.remove());
   }
 
   function openTagPopover(handle, displayName, anchorEl) {
@@ -651,12 +652,15 @@
       const clearBtn = popover.querySelector('#xtag-clear-btn');
       if (clearBtn) {
         clearBtn.addEventListener('click', async () => {
+          closePopover();
           const nextUsers = { ...state.users };
           delete nextUsers[handle];
           state.users = nextUsers;
-          await saveUsers(state.users);
-          closePopover();
-          scheduleScan();
+          try {
+            await saveUsers(state.users);
+          } finally {
+            scheduleScan();
+          }
         });
       }
 
@@ -710,9 +714,12 @@
 
       popover.querySelector('#xtag-save-btn').addEventListener('click', async () => {
         const draft = readDraft();
-        await persistDraft(draft, false);
         closePopover();
-        scheduleScan();
+        try {
+          await persistDraft(draft, false);
+        } finally {
+          scheduleScan();
+        }
       });
     };
 
