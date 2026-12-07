@@ -450,8 +450,10 @@
 
   function renderFollowTab() {
     const scan = state.followScan || DEFAULT_FOLLOW_SCAN;
-
-    const allNonMutuals = Array.isArray(scan.nonMutuals) ? scan.nonMutuals : [];
+    const ignoredSet = new Set(Array.isArray(scan.ignoredHandles) ? scan.ignoredHandles : []);
+    const allNonMutuals = (Array.isArray(scan.nonMutuals) ? scan.nonMutuals : []).filter(
+      (r) => r && !ignoredSet.has(normalizeHandle(r.handle))
+    );
     const verifiedList = allNonMutuals.filter((r) => r.verified);
     const unverifiedList = allNonMutuals.filter((r) => !r.verified);
 
@@ -519,8 +521,8 @@
               <span class="user-handle">@${escapeHtml(rec.handle)}</span>
             </a>
             <div class="user-actions">
-              <button type="button" class="icon-btn is-danger js-unfollow-one" data-handle="${escapeHtml(rec.handle)}" title="打开对方主页并触发 X 原生取关">取关</button>
-              <a class="icon-btn icon-btn-link" href="https://x.com/${encodeURIComponent(rec.handle)}" target="_blank" rel="noopener noreferrer" title="打开对方主页查看">主页 ↗</a>
+              <button type="button" class="icon-btn is-danger js-unfollow-one" data-handle="${escapeHtml(rec.handle)}" title="取关该博主">取关</button>
+              <button type="button" class="icon-btn js-ignore-one" data-handle="${escapeHtml(rec.handle)}" title="忽略该博主，不再显示在未互关列表中">忽略</button>
             </div>
           </div>
           ${tagsHtml ? `<div class="user-tags">${tagsHtml}</div>` : ''}
@@ -537,7 +539,23 @@
           pendingUnfollow: { handle, at: Date.now() }
         };
         await saveFollowScan(state.followScan);
-        window.open(`https://x.com/${encodeURIComponent(handle)}#xtag-unfollow=1`, '_blank', 'noopener,noreferrer');
+        window.open(`https://x.com/${encodeURIComponent(handle)}#xtag-unfollow=1`, '_blank');
+      });
+    });
+
+    followList.querySelectorAll('.js-ignore-one').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const handle = normalizeHandle(btn.dataset.handle);
+        if (!handle) return;
+        const cur = state.followScan || DEFAULT_FOLLOW_SCAN;
+        const nextIgnored = new Set(Array.isArray(cur.ignoredHandles) ? cur.ignoredHandles : []);
+        nextIgnored.add(handle);
+        state.followScan = {
+          ...cur,
+          ignoredHandles: Array.from(nextIgnored)
+        };
+        await saveFollowScan(state.followScan);
+        renderFollowTab();
       });
     });
   }

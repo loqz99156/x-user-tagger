@@ -14,6 +14,7 @@
     totalScanned: 0,
     mutualCount: 0,
     nonMutuals: [],
+    ignoredHandles: [],
     pendingAutoScanAt: 0,
     pendingUnfollow: null
   };
@@ -159,6 +160,7 @@
               totalScanned: Number(rawScan.totalScanned) || 0,
               mutualCount: Number(rawScan.mutualCount) || 0,
               nonMutuals: Array.isArray(rawScan.nonMutuals) ? rawScan.nonMutuals : [],
+              ignoredHandles: Array.isArray(rawScan.ignoredHandles) ? rawScan.ignoredHandles : [],
               pendingAutoScanAt: Number(rawScan.pendingAutoScanAt) || 0,
               pendingUnfollow: rawScan.pendingUnfollow && typeof rawScan.pendingUnfollow === 'object'
                 ? rawScan.pendingUnfollow

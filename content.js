@@ -447,11 +447,15 @@
     followChecker.lastSavedSig = sig;
 
     const payload = {
+      ...(state.followScan || {}),
       myHandle,
       updatedAt: Date.now(),
       totalScanned: allFollowing.length,
       mutualCount,
-      nonMutuals
+      nonMutuals,
+      ignoredHandles: Array.isArray(state.followScan && state.followScan.ignoredHandles)
+        ? state.followScan.ignoredHandles
+        : []
     };
     state.followScan = payload;
     saveFollowScan(payload);
@@ -816,6 +820,9 @@
       confirmBtn.click();
       await removeHandleFromFollowScan(pageHandle);
       showToast(`已取关 @${pageHandle}`);
+      setTimeout(() => {
+        try { window.close(); } catch (_) {}
+      }, 750);
     } else {
       showToast(`请点击弹窗确认取关 @${pageHandle}`);
     }
