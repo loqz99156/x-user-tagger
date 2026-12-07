@@ -1434,15 +1434,29 @@
             <div class="xtag-d-scroll">
               ${filteredUsers.length === 0 ? '<div class="xtag-d-empty">暂无符合条件的已标记博主</div>' : filteredUsers.map((u) => {
                 const pCount = postCountByHandle.get(u.handle) || 0;
+                const byTag = (u.tags || []).some((t) => blockedSet.has(t.label));
+                const manualBlk = Boolean(u.blocked);
+                const statusBadge = u.officialBlocked
+                  ? '<span class="xtag-d-badge-off">官方已拉黑</span>'
+                  : manualBlk
+                    ? '<span class="xtag-d-badge-off">已屏蔽</span>'
+                    : byTag
+                      ? '<span class="xtag-d-badge-off">标签屏蔽</span>'
+                      : '';
+                const blockBtn = manualBlk
+                  ? '<button type="button" class="xtag-d-ibtn js-ublock is-blocked">取消屏蔽</button>'
+                  : byTag
+                    ? ''
+                    : '<button type="button" class="xtag-d-ibtn js-ublock">屏蔽</button>';
                 return `
                   <div class="xtag-d-card" data-handle="${escapeHtml(u.handle)}">
                     <div class="xtag-d-card-top">
                       <a class="xtag-d-link" href="https://x.com/${encodeURIComponent(u.handle)}" target="_blank" rel="noopener noreferrer">
-                        <span class="xtag-d-name">${escapeHtml(u.displayName || '@' + u.handle)}${u.officialBlocked ? '<span class="xtag-d-badge-off">官方已拉黑</span>' : ''}</span>
+                        <span class="xtag-d-name">${escapeHtml(u.displayName || '@' + u.handle)}${statusBadge}</span>
                         <span class="xtag-d-handle">@${escapeHtml(u.handle)}${pCount > 0 ? `<button type="button" class="xtag-d-bcount js-jump-posts" data-handle="${escapeHtml(u.handle)}">★ ${pCount}篇</button>` : ''}</span>
                       </a>
                       <div class="xtag-d-actions">
-                        <button type="button" class="xtag-d-ibtn js-ublock ${u.blocked ? 'is-blocked' : ''}">${u.blocked ? '取消屏蔽' : '屏蔽'}</button>
+                        ${blockBtn}
                         <button type="button" class="xtag-d-ibtn is-danger js-udel">清除</button>
                       </div>
                     </div>

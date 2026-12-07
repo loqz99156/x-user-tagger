@@ -154,12 +154,22 @@
     });
 
     userList.innerHTML = filtered.map((u) => {
-      const isLocalBlocked = Boolean(u.blocked) || (u.tags || []).some((t) => blockedSet.has(t.label));
+      const isBlockedByTag = (u.tags || []).some((t) => blockedSet.has(t.label));
+      const isManualBlocked = Boolean(u.blocked);
       const isOfficialBlocked = Boolean(u.officialBlocked);
       const savedPostCount = postCountByHandle.get(u.handle) || 0;
       const statusBadge = isOfficialBlocked
         ? '<span class="blocked-pill is-official">官方已拉黑</span>'
-        : (isLocalBlocked ? '<span class="blocked-pill">已屏蔽</span>' : '');
+        : isManualBlocked
+          ? '<span class="blocked-pill">已屏蔽</span>'
+          : isBlockedByTag
+            ? '<span class="blocked-pill" title="已通过标签全局屏蔽，撤销对应标签或在标签管理中取消屏蔽即可解除">标签屏蔽</span>'
+            : '';
+      const blockBtnHtml = isManualBlocked
+        ? '<button type="button" class="icon-btn js-toggle-block-user is-blocked" title="取消单独屏蔽该博主">取消屏蔽</button>'
+        : isBlockedByTag
+          ? ''
+          : '<button type="button" class="icon-btn js-toggle-block-user" title="单独屏蔽该博主">屏蔽</button>';
       const postCountHtml = savedPostCount > 0
         ? `<button type="button" class="post-count-btn js-view-user-posts" data-handle="${escapeHtml(u.handle)}" title="查看该博主被标记的 ${savedPostCount} 篇文章">★ ${savedPostCount}篇</button>`
         : '';
@@ -181,9 +191,7 @@
               <span class="user-handle">@${escapeHtml(u.handle)}${postCountHtml}</span>
             </a>
             <div class="user-actions">
-              <button type="button" class="icon-btn js-toggle-block-user ${u.blocked ? 'is-blocked' : ''}" title="切换是否屏蔽该博主">
-                ${u.blocked ? '取消屏蔽' : '屏蔽'}
-              </button>
+              ${blockBtnHtml}
               <button type="button" class="icon-btn is-danger js-delete-user" title="清除该博主的全部标签与设置">清除</button>
             </div>
           </div>
