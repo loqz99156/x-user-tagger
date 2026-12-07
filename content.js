@@ -95,25 +95,25 @@
     let tweetId = null;
     let url = '';
 
-    // 1. 优先从本推文的 <time> 所在链接提取 status ID
-    const timeLinks = article.querySelectorAll('a[href*="/status/"]');
-    for (const a of timeLinks) {
+    // 1. 优先从本推文的 <time> 或 status/article 链接提取 ID
+    const postLinks = article.querySelectorAll('a[href*="/status/"], a[href*="/article/"]');
+    for (const a of postLinks) {
       if (a.closest('article[data-testid="tweet"]') !== article) continue;
       const href = a.getAttribute('href') || '';
-      const m = href.match(/\/([A-Za-z0-9_]{1,15})\/status\/(\d+)/);
+      const m = href.match(/\/([A-Za-z0-9_]{1,15})\/(status|article)\/(\d+)/);
       if (m) {
-        tweetId = m[2];
-        url = `https://x.com/${m[1]}/status/${m[2]}`;
+        tweetId = m[3];
+        url = `https://x.com/${m[1]}/${m[2]}/${m[3]}`;
         if (a.querySelector('time')) break;
       }
     }
 
-    // 2. 推文详情页主贴兜底从当前 URL 提取
+    // 2. 推文详情页 / 长文页主贴兜底从当前 URL 提取
     if (!tweetId) {
-      const m = location.pathname.match(/\/([A-Za-z0-9_]{1,15})\/status\/(\d+)/);
-      if (m && normalizeHandle(m[1]) === handle) {
-        tweetId = m[2];
-        url = `https://x.com/${m[1]}/status/${m[2]}`;
+      const m = location.pathname.match(/\/([A-Za-z0-9_]{1,15})\/(status|article)\/(\d+)/);
+      if (m) {
+        tweetId = m[3];
+        url = `https://x.com/${m[1]}/${m[2]}/${m[3]}`;
       }
     }
 
@@ -214,7 +214,7 @@
         badge.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          openTagPopover(handle, displayName, badge);
+          openTagPopover(handle, displayName, badge, tweetInfo);
         });
 
         wrap.appendChild(badge);
@@ -232,21 +232,7 @@
         starBtn.addEventListener('click', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          const nextPosts = { ...(state.posts || {}) };
-          if (nextPosts[tweetInfo.id]) {
-            delete nextPosts[tweetInfo.id];
-            state.posts = nextPosts;
-            await savePosts(state.posts);
-            showToast('已取消标记这篇文章');
-          } else {
-            nextPosts[tweetInfo.id] = {
-              ...tweetInfo,
-              savedAt: Date.now()
-            };
-            state.posts = nextPosts;
-            await savePosts(state.posts);
-            showToast('已标记文章，可在右上角「文章」页随时回看');
-          }
+          await toggleStarPost(tweetInfo);
           scheduleScan();
         });
         wrap.appendChild(starBtn);
@@ -262,9 +248,30 @@
       addBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        openTagPopover(handle, displayName, addBtn);
+        openTagPopover(handle, displayName, addBtn, tweetInfo);
       });
       wrap.appendChild(addBtn);
+    }
+  }
+
+  async function toggleStarPost(tweetInfo) {
+    if (!tweetInfo || !tweetInfo.id) return false;
+    const nextPosts = { ...(state.posts || {}) };
+    if (nextPosts[tweetInfo.id]) {
+      delete nextPosts[tweetInfo.id];
+      state.posts = nextPosts;
+      await savePosts(state.posts);
+      showToast('已取消标记这篇文章');
+      return false;
+    } else {
+      nextPosts[tweetInfo.id] = {
+        ...tweetInfo,
+        savedAt: Date.now()
+      };
+      state.posts = nextPosts;
+      await savePosts(state.posts);
+      showToast('已标记文章，可在右上角「文章」页随时回看');
+      return true;
     }
   }
 
@@ -480,9 +487,10 @@
     document.querySelectorAll('.xtag-popover, .xtag-popover-backdrop').forEach((el) => el.remove());
   }
 
-  function openTagPopover(handle, displayName, anchorEl) {
+  function openTagPopover(handle, displayName, anchorEl, tweetInfo = null) {
     closePopover();
     const sourceArticle = anchorEl && anchorEl.closest ? anchorEl.closest('article[data-testid="tweet"]') : null;
+    const resolvedTweetInfo = tweetInfo || (sourceArticle ? extractTweetInfo(sourceArticle, handle, displayName) : null);
 
     const existing = state.users[handle] || {
       handle,
@@ -569,6 +577,11 @@
         </div>
 
         <div class="xtag-pop-section xtag-options-stack">
+          ${resolvedTweetInfo ? `
+            <button type="button" class="xtag-btn-star-post ${Boolean(state.posts && state.posts[resolvedTweetInfo.id]) ? 'is-starred' : ''}" id="xtag-star-post-btn">
+              ${Boolean(state.posts && state.posts[resolvedTweetInfo.id]) ? '★ 已标记这篇文章（点击取消）' : '☆ 标记这篇文章（方便以后回看）'}
+            </button>
+          ` : ''}
           <label class="xtag-checkbox-row xtag-checkbox-danger">
             <input type="checkbox" id="xtag-block-checkbox" ${currentBlockChecked ? 'checked' : ''} />
             <span>屏蔽该博主（屏蔽 TA 的全部推文与回复）${hasBlockedTagSelected ? ' · 标签已自动屏蔽' : ''}</span>
@@ -723,6 +736,15 @@
         state.users = nextUsers;
         await saveUsers(state.users);
       };
+
+      const starPostBtn = popover.querySelector('#xtag-star-post-btn');
+      if (starPostBtn && resolvedTweetInfo) {
+        starPostBtn.addEventListener('click', async () => {
+          await toggleStarPost(resolvedTweetInfo);
+          renderPopover();
+          scheduleScan();
+        });
+      }
 
       popover.querySelector('#xtag-official-block-btn').addEventListener('click', async () => {
         const draft = readDraft();

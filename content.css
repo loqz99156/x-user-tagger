@@ -92,37 +92,56 @@ article[data-testid="tweet"]:hover .xtag-add-btn,
   align-items: center;
   justify-content: center;
   height: 19px;
-  min-width: 21px;
+  min-width: 22px;
   padding: 0 5px;
   border-radius: 9999px;
   font-size: 12px;
   line-height: 1;
   cursor: pointer;
-  border: 1px solid rgba(113, 118, 123, 0.35);
-  background: transparent;
-  color: rgb(113, 118, 123);
-  opacity: 0.65;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.08);
+  color: #f59e0b;
+  opacity: 0.9;
+  flex-shrink: 0;
   transition: all 0.14s ease;
   user-select: none;
 }
 
-article[data-testid="tweet"]:hover .xtag-star-btn,
-.xtag-star-btn:hover,
+.xtag-star-btn:hover {
+  opacity: 1;
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.2);
+}
+
 .xtag-star-btn.is-starred {
   opacity: 1;
-}
-
-.xtag-star-btn:hover {
-  border-color: rgba(245, 158, 11, 0.7);
-  color: #f59e0b;
-  background: rgba(245, 158, 11, 0.12);
-}
-
-.xtag-star-btn.is-starred {
-  border-color: rgba(245, 158, 11, 0.75);
-  background: rgba(245, 158, 11, 0.18);
-  color: #f59e0b;
+  border-color: #f59e0b;
+  background: #f59e0b;
+  color: #0f1419;
   font-weight: 700;
+}
+
+.xtag-btn-star-post {
+  width: 100%;
+  border-radius: 9px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.1);
+  color: #f59e0b;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.xtag-btn-star-post:hover {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: #f59e0b;
+}
+
+.xtag-btn-star-post.is-starred {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #f59e0b;
 }
 
 /* 按博主屏蔽：彻底隐藏推文与用户推荐卡片 */
