@@ -602,7 +602,7 @@
     }
     .xtag-d-pill.is-active { background: #1d9bf0; border-color: #1d9bf0; color: #ffffff; }
 
-    .xtag-d-card { background: #16181c; border: 1px solid #2f3336; border-radius: 12px; padding: 10px 12px; }
+    .xtag-d-card { flex-shrink: 0; background: #16181c; border: 1px solid #2f3336; border-radius: 12px; padding: 10px 12px; }
     .xtag-d-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
     .xtag-d-link { color: #e7e9ea; text-decoration: none; min-width: 0; }
     .xtag-d-name { font-weight: 700; font-size: 13px; display: block; }
@@ -626,7 +626,7 @@
     .xtag-d-note { margin-top: 6px; font-size: 12px; color: #a1a8b0; background: rgba(255, 255, 255, 0.03); border-radius: 6px; padding: 5px 8px; word-break: break-word; }
     .xtag-d-empty { text-align: center; color: #71767b; padding: 32px 12px; line-height: 1.6; }
     .xtag-d-tip { font-size: 11.5px; line-height: 1.5; color: #9ca3af; background: rgba(29, 155, 240, 0.08); border: 1px solid rgba(29, 155, 240, 0.22); border-radius: 9px; padding: 7px 10px; margin-bottom: 10px; }
-    .xtag-d-group { background: #16181c; border: 1px solid #2f3336; border-radius: 12px; overflow: hidden; }
+    .xtag-d-group { flex-shrink: 0; background: #16181c; border: 1px solid #2f3336; border-radius: 12px; overflow: hidden; }
     .xtag-d-ghead { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: transparent; border: none; color: #e7e9ea; text-align: left; cursor: pointer; }
     .xtag-d-gbody { display: none; border-top: 1px solid #2f3336; padding: 8px 10px 10px; flex-direction: column; gap: 8px; }
     .xtag-d-group.is-open .xtag-d-gbody { display: flex; }
