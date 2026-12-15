@@ -1,0 +1,18 @@
+{
+  "name": "x-user-tagger",
+  "version": "1.0.0",
+  "description": "Local-first X (Twitter) user tagger, post bookmarker, and AI-friendly CLI.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "xtag": "./cli/xtag.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/loqz99156/x-user-tagger.git"
+  },
+  "homepage": "https://x.com/Loqz99156",
+  "engines": {
+    "node": ">=18"
+  }
+}

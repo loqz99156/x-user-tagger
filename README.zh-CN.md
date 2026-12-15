@@ -72,6 +72,27 @@
 - 所有标签、备注与屏蔽规则均保存在本地浏览器的 `chrome.storage.local`，不上传任何第三方服务器。
 - 不干预 X 原生信息流排序，不进行后台批量自动化操作。
 
+## AI 友好 CLI 与 Agent Skill
+
+想定期让 AI（Antigravity、Claude Code、Codex 或定时任务）读取你打星标的文章、整理本周干货周报或检索博主备注？仓库内置了零依赖 Node.js 命令行工具 [`cli/xtag.mjs`](./cli/xtag.mjs) 与配套技能说明 [`skills/x-user-tagger/SKILL.md`](./skills/x-user-tagger/SKILL.md)：
+
+```bash
+# 可选：全局注册为 xtag 命令（也可直接用 node cli/xtag.mjs ... 运行）
+npm link
+
+# 读取最近 7 天打星标的文章（支持按作者分组 Markdown，或 --json 给 AI 消费）
+xtag posts --since 7d --group-by-author
+xtag posts --since 7d --tag 干货输出 --json
+
+# 查某类标签博主 / 全文搜索博主与星标文章 / 统计总览
+xtag users --tag 优质博主 --json
+xtag search "AI" --json
+xtag stats
+```
+
+- **自动发现最新导出文件**：无需手动传路径，默认自动读取 `./`、`~/.x-user-tagger/`、`~/Downloads/`、`~/Desktop/` 中最新一份 `x-user-tags-*.json`（也支持 `--file <路径>` 或环境变量 `XTAG_DATA_FILE` 指定）。
+- **接入 AI Agent Skill**：把 `skills/x-user-tagger` 复制到 `~/.agents/skills/x-user-tagger`，以后直接对 AI 说「帮我总结这周 X 上打星标的文章」即可自动调用。
+
 ## 作者
 
 - X (Twitter): [@Loqz99156](https://x.com/Loqz99156)

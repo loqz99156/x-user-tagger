@@ -70,6 +70,27 @@ Want to use **X User Tagger** on your phone (or Safari / Firefox)? Install the s
 - All tags, notes, and blocking rules are stored locally in `chrome.storage.local`. Nothing is sent to third-party servers.
 - Never alters X's native feed ranking and never performs background or bulk automated actions.
 
+## AI-Friendly CLI & Agent Skill
+
+Want an AI agent (Antigravity, Claude Code, Codex, or a scheduled digest script) to periodically read your starred posts, summarize takeaways, or search your notes? Use the built-in zero-dependency CLI [`cli/xtag.mjs`](./cli/xtag.mjs) and companion skill [`skills/x-user-tagger/SKILL.md`](./skills/x-user-tagger/SKILL.md):
+
+```bash
+# Optional: link globally as `xtag` (or run directly with `node cli/xtag.mjs ...`)
+npm link
+
+# Read starred posts from the last 7 days (Markdown or --json for AI)
+xtag posts --since 7d --group-by-author
+xtag posts --since 7d --tag 干货输出 --json
+
+# List tagged users / search across notes and starred posts / overview stats
+xtag users --tag 优质博主 --json
+xtag search "AI" --json
+xtag stats
+```
+
+- **Auto-discovery**: Automatically reads the newest `x-user-tags-*.json` exported from the extension in `./`, `~/.x-user-tagger/`, `~/Downloads/`, or `~/Desktop/` (override with `--file <path>` or `XTAG_DATA_FILE`).
+- **Agent Skill**: Copy `skills/x-user-tagger` into `~/.agents/skills/x-user-tagger` so AI agents can automatically discover and invoke `xtag` when you ask for a weekly X reading digest.
+
 ## Author
 
 - X (Twitter): [@Loqz99156](https://x.com/Loqz99156)
