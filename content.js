@@ -1503,7 +1503,7 @@
       }
       if (changes[STORAGE_KEYS.POSTS]) {
         state.posts = changes[STORAGE_KEYS.POSTS].newValue || {};
-        scheduleScan();
+        scanPage();
       }
       if (changes[STORAGE_KEYS.FOLLOW_SCAN]) {
         state.followScan = changes[STORAGE_KEYS.FOLLOW_SCAN].newValue || state.followScan;
@@ -1513,6 +1513,15 @@
         }
       }
     });
+
+    // 关闭右上角插件弹窗切回 X 页面时，主动拉取一次最新状态并重绘，确保星标与标签 100% 实时同步
+    const refreshFromStorage = async () => {
+      if (document.visibilityState === 'hidden') return;
+      state = await loadState();
+      scanPage();
+    };
+    window.addEventListener('focus', refreshFromStorage);
+    document.addEventListener('visibilitychange', refreshFromStorage);
   }
 
   init();

@@ -472,9 +472,12 @@
 
     postList.querySelectorAll('.js-delete-post').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = btn.closest('.post-sub-item').dataset.postId;
-        const nextPosts = { ...(state.posts || {}) };
-        delete nextPosts[id];
+        const id = String(btn.closest('.post-sub-item').dataset.postId || '');
+        const nextPosts = {};
+        for (const [k, v] of Object.entries(state.posts || {})) {
+          if (String(k) === id || (v && String(v.id) === id)) continue;
+          nextPosts[k] = v;
+        }
         state.posts = nextPosts;
         await savePosts(state.posts);
         renderPostsTab();
