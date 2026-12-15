@@ -78,6 +78,10 @@ Want an AI agent (Antigravity, Claude Code, Codex, or a scheduled digest script)
 # Optional: link globally as `xtag` (or run directly with `node cli/xtag.mjs ...`)
 npm link
 
+# List all starred posts with index numbers & titles, then download only the ones you pick
+xtag posts --list
+xtag fetch --pick 1,3 --out-dir ./starred-posts
+
 # Read starred posts with full body text (Markdown, --json for AI, or export standalone .md files)
 xtag posts --since 7d --group-by-author
 xtag posts --since 7d --tag 干货输出 --json

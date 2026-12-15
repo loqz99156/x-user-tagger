@@ -80,6 +80,10 @@
 # 可选：全局注册为 xtag 命令（也可直接用 node cli/xtag.mjs ... 运行）
 npm link
 
+# 先编号列出所有星标文章和标题，再按序号精准下载指定几篇到目标目录
+xtag posts --list
+xtag fetch --pick 1,3 --out-dir ./starred-posts
+
 # 读取最近 7 天打星标文章的完整正文（Markdown / --json / 导出独立 .md 文件）
 xtag posts --since 7d --group-by-author
 xtag posts --since 7d --tag 干货输出 --json
