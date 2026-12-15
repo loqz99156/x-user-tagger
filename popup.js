@@ -969,6 +969,7 @@
             handle,
             displayName: (p && p.displayName) || '@' + handle,
             text: (p && p.text) || '',
+            fullText: (p && p.fullText) || (p && p.text) || '',
             savedAt: (p && p.savedAt) || Date.now()
           };
         }

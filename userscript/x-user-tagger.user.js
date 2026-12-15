@@ -744,22 +744,30 @@
     }
     if (!tweetId) return null;
 
-    let text = '';
-    const textEls = article.querySelectorAll('[data-testid="tweetText"]');
-    for (const el of textEls) {
-      if (el.closest('article[data-testid="tweet"]') === article) {
-        text = (el.textContent || '').trim();
-        if (text) break;
+    let fullText = '';
+    const titleEl = article.querySelector('[data-testid="twitter-article-title"]');
+    const bodyEl = article.querySelector('[data-testid="twitterArticleReadView"], [data-testid="longformRichTextComponent"]');
+    if (titleEl || bodyEl) {
+      const parts = [];
+      if (titleEl && titleEl.textContent.trim()) parts.push(`# ${titleEl.textContent.trim()}`);
+      if (bodyEl && (bodyEl.innerText || bodyEl.textContent || '').trim()) parts.push((bodyEl.innerText || bodyEl.textContent).trim());
+      fullText = parts.join('\n\n').trim();
+    }
+    if (!fullText) {
+      const textEls = article.querySelectorAll('[data-testid="tweetText"]');
+      const chunks = [];
+      for (const el of textEls) {
+        if (el.closest('article[data-testid="tweet"]') === article) {
+          const t = (el.innerText || el.textContent || '').trim();
+          if (t) chunks.push(t);
+        }
       }
+      fullText = chunks.join('\n\n').trim();
     }
-    if (!text) {
-      const titleEl = article.querySelector('[data-testid="twitter-article-title"]');
-      if (titleEl) text = (titleEl.textContent || '').trim();
-    }
-    if (!text) text = '（图片 / 视频 / 卡片推文）';
-    if (text.length > 160) text = text.slice(0, 160) + '…';
+    if (!fullText) fullText = '（图片 / 视频 / 卡片推文）';
+    const text = fullText.length > 160 ? fullText.slice(0, 160) + '…' : fullText;
 
-    return { id: tweetId, url, handle, displayName: displayName || '@' + handle, text };
+    return { id: tweetId, url, handle, displayName: displayName || '@' + handle, text, fullText };
   }
 
   function toggleStarPost(tweetInfo) {
@@ -1839,6 +1847,7 @@
                   handle: h,
                   displayName: (p && p.displayName) || '@' + h,
                   text: (p && p.text) || '',
+                  fullText: (p && p.fullText) || (p && p.text) || '',
                   savedAt: (p && p.savedAt) || Date.now()
                 };
               }

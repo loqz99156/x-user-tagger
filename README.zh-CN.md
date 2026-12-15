@@ -80,9 +80,14 @@
 # 可选：全局注册为 xtag 命令（也可直接用 node cli/xtag.mjs ... 运行）
 npm link
 
-# 读取最近 7 天打星标的文章（支持按作者分组 Markdown，或 --json 给 AI 消费）
+# 读取最近 7 天打星标文章的完整正文（Markdown / --json / 导出独立 .md 文件）
 xtag posts --since 7d --group-by-author
 xtag posts --since 7d --tag 干货输出 --json
+xtag posts --since 7d --out-dir ./starred-posts
+
+# 在线拉取完整未截断正文（补全时间线上被折叠的「显示更多」帖子与 X 长文全文）
+xtag fetch --since 7d --out-dir ./starred-posts
+xtag fetch --since 7d --json
 
 # 查某类标签博主 / 全文搜索博主与星标文章 / 统计总览
 xtag users --tag 优质博主 --json

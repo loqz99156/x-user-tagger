@@ -3,10 +3,11 @@
  * xtag - AI-friendly zero-dependency CLI for X User Tagger JSON exports.
  *
  * Usage:
- *   xtag posts [--since 7d] [--tag 干货输出] [--author handle] [--limit 50] [--group-by-author] [--json]
- *   xtag users [--tag 优质博主] [--blocked] [--official-blocked] [--with-notes] [--limit 50] [--json]
+ *   xtag posts  [--since 7d] [--tag 干货输出] [--author handle] [--limit 50] [--group-by-author] [--out-dir ./dir] [--json]
+ *   xtag fetch  [--since 7d] [--tag 干货输出] [--author handle] [--limit 20] [--out-dir ./dir] [--json]
+ *   xtag users  [--tag 优质博主] [--blocked] [--official-blocked] [--with-notes] [--limit 50] [--json]
  *   xtag search <query> [--json]
- *   xtag stats [--json]
+ *   xtag stats  [--json]
  *
  * Global options:
  *   -f, --file <path>   Path to exported JSON file (or set XTAG_DATA_FILE).
@@ -61,6 +62,10 @@ function parseArgs(argv) {
       flags.limit = Number(argv[++i]);
     } else if (arg.startsWith('--limit=')) {
       flags.limit = Number(arg.slice('--limit='.length));
+    } else if (arg === '--out-dir' || arg === '-o') {
+      flags.outDir = argv[++i];
+    } else if (arg.startsWith('--out-dir=')) {
+      flags.outDir = arg.slice('--out-dir='.length);
     } else if (!arg.startsWith('-')) {
       positionals.push(arg);
     }
@@ -128,7 +133,7 @@ function discoverBackupFile(explicitPath) {
 
   if (found.length === 0) {
     throw new Error(
-      'No X User Tagger backup JSON found. Export a backup from the extension ("备份 -> 导出 JSON 备份文件") ' +
+      'No X User Tagger backup JSON found. Export a backup from the extension ("备份 -> 手动导出 JSON" or enable 定时自动下载) ' +
       'or pass --file <path> / set XTAG_DATA_FILE.'
     );
   }
@@ -166,6 +171,12 @@ function formatDate(ts) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function formatDateFilePrefix(ts) {
+  const d = ts ? new Date(ts) : new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 function enrichPosts(backup) {
   return Object.values(backup.posts)
     .filter((p) => p && p.id && p.handle)
@@ -173,6 +184,7 @@ function enrichPosts(backup) {
       const handle = normalizeHandle(p.handle);
       const user = backup.users[handle];
       const authorTags = Array.isArray(user?.tags) ? user.tags.map((t) => t.label) : [];
+      const fullText = (p.fullText || p.text || '').trim();
       return {
         id: String(p.id),
         url: p.url || `https://x.com/${handle}/status/${p.id}`,
@@ -181,11 +193,32 @@ function enrichPosts(backup) {
         authorTags,
         authorNote: user?.note || '',
         text: p.text || '',
+        fullText,
         savedAt: Number(p.savedAt) || 0,
         savedAtIso: p.savedAt ? new Date(p.savedAt).toISOString() : null
       };
     })
     .sort((a, b) => b.savedAt - a.savedAt);
+}
+
+function filterPosts(backup, flags) {
+  let posts = enrichPosts(backup);
+  const sinceMs = parseSinceMs(flags.since);
+  if (sinceMs > 0) {
+    posts = posts.filter((p) => p.savedAt >= sinceMs);
+  }
+  if (flags.tag) {
+    const tq = flags.tag.trim().toLowerCase();
+    posts = posts.filter((p) => p.authorTags.some((l) => l.toLowerCase().includes(tq)));
+  }
+  if (flags.author) {
+    const aq = normalizeHandle(flags.author);
+    posts = posts.filter((p) => p.handle.includes(aq));
+  }
+  if (Number.isFinite(flags.limit) && flags.limit > 0) {
+    posts = posts.slice(0, flags.limit);
+  }
+  return posts;
 }
 
 function enrichUsers(backup) {
@@ -218,41 +251,59 @@ function enrichUsers(backup) {
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-function cmdPosts(backup, flags) {
-  let posts = enrichPosts(backup);
-  const sinceMs = parseSinceMs(flags.since);
-  if (sinceMs > 0) {
-    posts = posts.filter((p) => p.savedAt >= sinceMs);
+function renderPostMarkdownFile(p) {
+  const yamlTags = p.authorTags.length
+    ? `\n${p.authorTags.map((t) => `  - "${t.replace(/"/g, '\\"')}"`).join('\n')}`
+    : ' []';
+  const lines = [
+    '---',
+    `author: "${(p.displayName || '').replace(/"/g, '\\"')}"`,
+    `handle: "@${p.handle}"`,
+    `tags:${yamlTags}`,
+    `url: "${p.url}"`,
+    `saved_at: "${p.savedAtIso || ''}"`,
+    '---',
+    '',
+    p.fullText || p.text || '',
+    ''
+  ];
+  if (p.quoteText) {
+    lines.push('> **Quoted Post**');
+    lines.push(`> ${p.quoteText.replace(/\n/g, '\n> ')}`);
+    lines.push('');
   }
-  if (flags.tag) {
-    const tq = flags.tag.trim().toLowerCase();
-    posts = posts.filter((p) => p.authorTags.some((l) => l.toLowerCase().includes(tq)));
+  if (Array.isArray(p.images) && p.images.length > 0) {
+    lines.push('## Images', '');
+    for (const img of p.images) {
+      lines.push(`![](${img})`);
+    }
+    lines.push('');
   }
-  if (flags.author) {
-    const aq = normalizeHandle(flags.author);
-    posts = posts.filter((p) => p.handle.includes(aq));
-  }
-  if (Number.isFinite(flags.limit) && flags.limit > 0) {
-    posts = posts.slice(0, flags.limit);
-  }
+  return lines.join('\n');
+}
 
-  if (flags.json) {
-    console.log(JSON.stringify({
-      sourceFile: backup.filePath,
-      exportedAt: backup.exportedAt,
-      count: posts.length,
-      posts
-    }, null, 2));
-    return;
+function writePostsToDir(posts, outDirRaw) {
+  const outDir = path.resolve(outDirRaw.replace(/^~(?=\/|$)/, os.homedir()));
+  fs.mkdirSync(outDir, { recursive: true });
+  const written = [];
+  for (const p of posts) {
+    const safeHandle = p.handle.replace(/[^a-z0-9_-]/gi, '_');
+    const filename = `${formatDateFilePrefix(p.savedAt)}_${safeHandle}_${p.id}.md`;
+    const fullPath = path.join(outDir, filename);
+    fs.writeFileSync(fullPath, renderPostMarkdownFile(p), 'utf8');
+    written.push(fullPath);
   }
+  return { outDir, written };
+}
 
+function printPostsMarkdown(posts, groupByAuthor) {
   if (posts.length === 0) {
     console.log('No starred posts matched the current filters.');
     return;
   }
 
   console.log(`# Starred X Posts (${posts.length})\n`);
-  if (flags.groupByAuthor) {
+  if (groupByAuthor) {
     const groups = new Map();
     for (const p of posts) {
       if (!groups.has(p.handle)) groups.set(p.handle, []);
@@ -263,19 +314,153 @@ function cmdPosts(backup, flags) {
       const tagStr = first.authorTags.length ? ` [${first.authorTags.join(', ')}]` : '';
       console.log(`## ${first.displayName} (@${handle})${tagStr} — ${list.length} post(s)\n`);
       for (const p of list) {
-        console.log(`- **${formatDate(p.savedAt)}**: ${p.text.replace(/\s+/g, ' ')}`);
-        console.log(`  ${p.url}`);
+        console.log(`### ${formatDate(p.savedAt)} · ${p.url}\n`);
+        console.log(p.fullText || p.text || '');
+        if (p.quoteText) {
+          console.log(`\n> Quoted: ${p.quoteText.replace(/\n/g, '\n> ')}`);
+        }
+        console.log('\n---\n');
       }
-      console.log('');
     }
   } else {
     for (const p of posts) {
       const tagStr = p.authorTags.length ? ` [${p.authorTags.join(', ')}]` : '';
-      console.log(`- **${p.displayName}** (@${p.handle})${tagStr} · ${formatDate(p.savedAt)}`);
-      console.log(`  ${p.text.replace(/\s+/g, ' ')}`);
-      console.log(`  ${p.url}\n`);
+      console.log(`## ${p.displayName} (@${p.handle})${tagStr} · ${formatDate(p.savedAt)}`);
+      console.log(`Link: ${p.url}\n`);
+      console.log(p.fullText || p.text || '');
+      if (p.quoteText) {
+        console.log(`\n> Quoted: ${p.quoteText.replace(/\n/g, '\n> ')}`);
+      }
+      console.log('\n---\n');
     }
   }
+}
+
+async function fetchFullPostViaFxTwitter(post) {
+  const apiUrl = `https://api.fxtwitter.com/${encodeURIComponent(post.handle)}/status/${encodeURIComponent(post.id)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(apiUrl, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'x-user-tagger-cli/1.0' }
+    });
+    if (!res.ok) {
+      return { ...post, fetched: false, fetchError: `HTTP ${res.status}` };
+    }
+    const json = await res.json();
+    const tweet = json && json.tweet;
+    if (!tweet) {
+      return { ...post, fetched: false, fetchError: 'Missing tweet payload' };
+    }
+
+    let fullText = '';
+    // X Article 长文正文提取
+    if (tweet.article) {
+      const parts = [];
+      if (tweet.article.title) parts.push(`# ${tweet.article.title}`);
+      const blocks = tweet.article.content?.blocks;
+      if (Array.isArray(blocks) && blocks.length > 0) {
+        for (const b of blocks) {
+          const line = (b && b.text ? String(b.text) : '').trim();
+          if (line) parts.push(line);
+        }
+      } else if (tweet.article.preview_text) {
+        parts.push(tweet.article.preview_text);
+      }
+      fullText = parts.join('\n\n').trim();
+    }
+
+    if (!fullText && tweet.text) {
+      fullText = String(tweet.text).trim();
+    }
+    if (!fullText) {
+      fullText = post.fullText || post.text || '';
+    }
+
+    const quoteText = tweet.quote && tweet.quote.text
+      ? `@${tweet.quote.author?.screen_name || ''}: ${tweet.quote.text}`.trim()
+      : '';
+    const images = Array.isArray(tweet.media?.photos)
+      ? tweet.media.photos.map((ph) => ph.url).filter(Boolean)
+      : [];
+
+    return {
+      ...post,
+      displayName: tweet.author?.name || post.displayName,
+      fullText,
+      quoteText,
+      images,
+      fetched: true
+    };
+  } catch (err) {
+    return {
+      ...post,
+      fetched: false,
+      fetchError: err && err.message ? err.message : String(err)
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function cmdPosts(backup, flags) {
+  const posts = filterPosts(backup, flags);
+  let exportInfo = null;
+  if (flags.outDir) {
+    exportInfo = writePostsToDir(posts, flags.outDir);
+  }
+
+  if (flags.json) {
+    console.log(JSON.stringify({
+      sourceFile: backup.filePath,
+      exportedAt: backup.exportedAt,
+      count: posts.length,
+      ...(exportInfo ? { exportedDir: exportInfo.outDir, exportedFiles: exportInfo.written } : {}),
+      posts
+    }, null, 2));
+    return;
+  }
+
+  if (exportInfo) {
+    console.log(`Exported ${exportInfo.written.length} Markdown file(s) to ${exportInfo.outDir}`);
+    return;
+  }
+
+  printPostsMarkdown(posts, Boolean(flags.groupByAuthor));
+}
+
+async function cmdFetch(backup, flags) {
+  const posts = filterPosts(backup, flags);
+  const enriched = [];
+  for (const p of posts) {
+    enriched.push(await fetchFullPostViaFxTwitter(p));
+  }
+
+  let exportInfo = null;
+  if (flags.outDir) {
+    exportInfo = writePostsToDir(enriched, flags.outDir);
+  }
+
+  if (flags.json) {
+    console.log(JSON.stringify({
+      sourceFile: backup.filePath,
+      exportedAt: backup.exportedAt,
+      count: enriched.length,
+      fetchedCount: enriched.filter((p) => p.fetched).length,
+      ...(exportInfo ? { exportedDir: exportInfo.outDir, exportedFiles: exportInfo.written } : {}),
+      posts: enriched
+    }, null, 2));
+    return;
+  }
+
+  if (exportInfo) {
+    const okCount = enriched.filter((p) => p.fetched).length;
+    console.log(`Fetched ${okCount}/${enriched.length} full post(s) and wrote ${exportInfo.written.length} Markdown file(s) to ${exportInfo.outDir}`);
+    return;
+  }
+
+  printPostsMarkdown(enriched, Boolean(flags.groupByAuthor));
 }
 
 function cmdUsers(backup, flags) {
@@ -341,7 +526,7 @@ function cmdSearch(backup, query, flags) {
   const posts = enrichPosts(backup).filter((p) =>
     p.handle.includes(q) ||
     p.displayName.toLowerCase().includes(q) ||
-    p.text.toLowerCase().includes(q) ||
+    p.fullText.toLowerCase().includes(q) ||
     p.authorTags.some((l) => l.toLowerCase().includes(q))
   );
 
@@ -377,7 +562,7 @@ function cmdSearch(backup, query, flags) {
     for (const p of posts) {
       const tagStr = p.authorTags.length ? ` [${p.authorTags.join(', ')}]` : '';
       console.log(`- **${p.displayName}** (@${p.handle})${tagStr} · ${formatDate(p.savedAt)}`);
-      console.log(`  ${p.text.replace(/\s+/g, ' ')}`);
+      console.log(`  ${p.fullText.replace(/\s+/g, ' ')}`);
       console.log(`  ${p.url}`);
     }
   }
@@ -433,7 +618,9 @@ function printHelp() {
   console.log(`xtag - AI-friendly CLI for X User Tagger
 
 Commands:
-  xtag posts   [--since 7d|24h|2w|YYYY-MM-DD] [--tag <label>] [--author <handle>] [--limit N] [--group-by-author] [--json]
+  xtag posts   [--since 7d|24h|2w|YYYY-MM-DD] [--tag <label>] [--author <handle>] [--limit N] [--group-by-author] [--out-dir <dir>] [--json]
+  xtag fetch   [--since 7d|24h|2w|YYYY-MM-DD] [--tag <label>] [--author <handle>] [--limit N] [--group-by-author] [--out-dir <dir>] [--json]
+               Fetches full untruncated tweet & X Article text online (via api.fxtwitter.com) for starred posts.
   xtag users   [--tag <label>] [--blocked] [--official-blocked] [--with-notes] [--limit N] [--json]
   xtag search  <keyword> [--json]
   xtag stats   [--json]
@@ -441,12 +628,13 @@ Commands:
 Global options:
   -f, --file <path>   Path to exported JSON backup (or set XTAG_DATA_FILE).
                       Auto-discovers the newest x-user-tags-*.json in ./, ~/.x-user-tagger/, ~/Downloads/, ~/Desktop/.
+  -o, --out-dir <dir> Write each matched starred post as a standalone Markdown (.md) file with YAML frontmatter.
   --json              Structured JSON output for AI agents & scripts.
   -h, --help          Show this help.
 `);
 }
 
-function main() {
+async function main() {
   const { command, rest, flags } = parseArgs(process.argv.slice(2));
   if (flags.help || command === 'help') {
     printHelp();
@@ -459,6 +647,8 @@ function main() {
 
     if (command === 'posts') {
       cmdPosts(backup, flags);
+    } else if (command === 'fetch') {
+      await cmdFetch(backup, flags);
     } else if (command === 'users') {
       cmdUsers(backup, flags);
     } else if (command === 'search') {

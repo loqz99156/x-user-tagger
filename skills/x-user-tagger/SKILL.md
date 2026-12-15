@@ -16,23 +16,28 @@ Use the zero-dependency `xtag` CLI (`cli/xtag.mjs`) to query the user's local X 
 
 ## Core Commands (Always prefer `--json` when summarizing or analyzing)
 
-1. **Read starred posts (great for periodic digests / weekly reviews)**:
+1. **Read starred posts with full body text (great for periodic digests / weekly reviews)**:
    ```bash
    xtag posts --since 7d --json
    xtag posts --tag 干货输出 --since 30d --json
-   xtag posts --author <handle> --group-by-author
+   xtag posts --since 7d --out-dir ./starred-notes
    ```
-2. **List tagged or blocked X accounts**:
+2. **Fetch full untruncated text online (for posts collapsed behind "Show more" or X Articles)**:
+   ```bash
+   xtag fetch --since 7d --json
+   xtag fetch --since 7d --out-dir ./starred-notes
+   ```
+3. **List tagged or blocked X accounts**:
    ```bash
    xtag users --tag 优质博主 --json
    xtag users --with-notes --json
    xtag users --blocked --json
    ```
-3. **Full-text search across authors, notes, and starred posts**:
+4. **Full-text search across authors, notes, and starred posts**:
    ```bash
    xtag search "AI" --json
    ```
-4. **Overview statistics**:
+5. **Overview statistics**:
    ```bash
    xtag stats --json
    ```

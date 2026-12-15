@@ -78,9 +78,14 @@ Want an AI agent (Antigravity, Claude Code, Codex, or a scheduled digest script)
 # Optional: link globally as `xtag` (or run directly with `node cli/xtag.mjs ...`)
 npm link
 
-# Read starred posts from the last 7 days (Markdown or --json for AI)
+# Read starred posts with full body text (Markdown, --json for AI, or export standalone .md files)
 xtag posts --since 7d --group-by-author
 xtag posts --since 7d --tag 干货输出 --json
+xtag posts --since 7d --out-dir ./starred-posts
+
+# Fetch full untruncated text online (including X Articles & "Show more" posts)
+xtag fetch --since 7d --out-dir ./starred-posts
+xtag fetch --since 7d --json
 
 # List tagged users / search across notes and starred posts / overview stats
 xtag users --tag 优质博主 --json
