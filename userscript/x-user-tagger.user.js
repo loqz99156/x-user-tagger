@@ -1523,12 +1523,16 @@
                 const tags = (u && u.tags) || [];
                 const dName = (u && u.displayName) || posts[0]?.displayName || '@' + h;
                 const isOpen = Boolean(pq) || expandedAuthors.has(h);
+                const latestP = posts[0];
+                const latestFirst = latestP ? (String(latestP.fullText || latestP.text || '').split(/\r?\n/).map((l) => l.replace(/^#+\s*/, '').trim()).find(Boolean) || '') : '';
+                const latestTitle = (latestP && latestP.title && latestP.title.trim()) || (latestFirst.length > 42 ? latestFirst.slice(0, 42) + '…' : latestFirst);
                 return `
                   <div class="xtag-d-group ${isOpen ? 'is-open' : ''}" data-handle="${escapeHtml(h)}">
                     <button type="button" class="xtag-d-ghead js-toggle-group">
                       <div style="min-width:0;flex:1;">
                         <div style="font-weight:700;font-size:13px;">${escapeHtml(dName)} <span style="color:#71767b;font-weight:400;font-size:11.5px;">@${escapeHtml(h)}</span></div>
                         ${tags.length ? `<div class="xtag-d-tags" style="margin-top:4px;">${tags.map((t) => `<span class="xtag-d-tag" style="background:${hexToRgba(t.color || '#3b82f6', 0.2)};border-color:${hexToRgba(t.color || '#3b82f6', 0.5)};color:#f8fafc;">${escapeHtml(t.label)}</span>`).join('')}</div>` : ''}
+                        ${(!isOpen && latestTitle) ? `<div style="margin-top:5px;font-size:12px;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(latestTitle)}</div>` : ''}
                       </div>
                       <span class="xtag-d-bcount">★ ${posts.length}</span>
                     </button>

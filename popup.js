@@ -431,6 +431,8 @@
         `;
       }).join('');
 
+      const latestTitle = posts[0] ? getPostTitle(posts[0]) : '';
+
       return `
         <div class="post-group ${isOpen ? 'is-open' : ''}" data-handle="${escapeHtml(handle)}">
           <button type="button" class="post-group-header js-toggle-post-group">
@@ -440,6 +442,7 @@
                 <span class="post-group-handle">@${escapeHtml(handle)}</span>
               </div>
               ${tagsHtml ? `<div class="post-group-tags">${tagsHtml}</div>` : ''}
+              ${latestTitle ? `<div class="post-group-latest-title" title="${escapeHtml(latestTitle)}">${escapeHtml(latestTitle)}</div>` : ''}
             </div>
             <div class="post-group-right">
               <span class="post-group-count">★ ${posts.length}</span>

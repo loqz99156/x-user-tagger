@@ -556,6 +556,20 @@ body {
   margin-top: 5px;
 }
 
+.post-group-latest-title {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #cbd5e1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.post-group.is-open .post-group-latest-title {
+  display: none;
+}
+
 .post-group-right {
   display: flex;
   align-items: center;
