@@ -93,6 +93,17 @@
     return '@' + handle;
   }
 
+  function derivePostTitle(rawTitle, fullText) {
+    const explicit = (rawTitle || '').trim();
+    if (explicit) return explicit;
+    const firstLine = String(fullText || '')
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^#+\s*/, '').trim())
+      .find(Boolean) || '';
+    if (!firstLine) return '（图片 / 视频 / 卡片推文）';
+    return firstLine.length > 42 ? firstLine.slice(0, 42) + '…' : firstLine;
+  }
+
   function extractTweetInfo(article, handle, displayName) {
     if (!article) return null;
 
@@ -124,14 +135,15 @@
     if (!tweetId) return null;
 
     // 提取推文/长文完整正文（避开嵌套引用推文）
+    let explicitTitle = '';
     let fullText = '';
     const articleTitleEl = article.querySelector('[data-testid="twitter-article-title"]');
     const articleBodyEl = article.querySelector('[data-testid="twitterArticleReadView"], [data-testid="longformRichTextComponent"]');
     if (articleTitleEl || articleBodyEl) {
       const parts = [];
       if (articleTitleEl) {
-        const title = (articleTitleEl.textContent || '').trim();
-        if (title) parts.push(`# ${title}`);
+        explicitTitle = (articleTitleEl.textContent || '').trim();
+        if (explicitTitle) parts.push(`# ${explicitTitle}`);
       }
       if (articleBodyEl) {
         const body = (articleBodyEl.innerText || articleBodyEl.textContent || '').trim();
@@ -156,6 +168,7 @@
       fullText = '（图片 / 视频 / 卡片推文）';
     }
 
+    const title = derivePostTitle(explicitTitle, fullText);
     const text = fullText.length > 160 ? fullText.slice(0, 160) + '…' : fullText;
 
     return {
@@ -163,6 +176,7 @@
       url,
       handle,
       displayName: displayName || '@' + handle,
+      title,
       text,
       fullText
     };

@@ -744,12 +744,16 @@
     }
     if (!tweetId) return null;
 
+    let explicitTitle = '';
     let fullText = '';
     const titleEl = article.querySelector('[data-testid="twitter-article-title"]');
     const bodyEl = article.querySelector('[data-testid="twitterArticleReadView"], [data-testid="longformRichTextComponent"]');
     if (titleEl || bodyEl) {
       const parts = [];
-      if (titleEl && titleEl.textContent.trim()) parts.push(`# ${titleEl.textContent.trim()}`);
+      if (titleEl && titleEl.textContent.trim()) {
+        explicitTitle = titleEl.textContent.trim();
+        parts.push(`# ${explicitTitle}`);
+      }
       if (bodyEl && (bodyEl.innerText || bodyEl.textContent || '').trim()) parts.push((bodyEl.innerText || bodyEl.textContent).trim());
       fullText = parts.join('\n\n').trim();
     }
@@ -765,9 +769,11 @@
       fullText = chunks.join('\n\n').trim();
     }
     if (!fullText) fullText = '（图片 / 视频 / 卡片推文）';
+    const firstLine = fullText.split(/\r?\n/).map((l) => l.replace(/^#+\s*/, '').trim()).find(Boolean) || '';
+    const title = explicitTitle || (firstLine.length > 42 ? firstLine.slice(0, 42) + '…' : firstLine);
     const text = fullText.length > 160 ? fullText.slice(0, 160) + '…' : fullText;
 
-    return { id: tweetId, url, handle, displayName: displayName || '@' + handle, text, fullText };
+    return { id: tweetId, url, handle, displayName: displayName || '@' + handle, title, text, fullText };
   }
 
   function toggleStarPost(tweetInfo) {
@@ -1527,9 +1533,13 @@
                       <span class="xtag-d-bcount">★ ${posts.length}</span>
                     </button>
                     <div class="xtag-d-gbody">
-                      ${posts.map((p) => `
+                      ${posts.map((p) => {
+                        const firstLine = String(p.fullText || p.text || '').split(/\r?\n/).map((l) => l.replace(/^#+\s*/, '').trim()).find(Boolean) || '';
+                        const pTitle = (p.title && p.title.trim()) || (firstLine.length > 42 ? firstLine.slice(0, 42) + '…' : firstLine) || '查看原文';
+                        return `
                         <div class="xtag-d-subpost" data-pid="${escapeHtml(p.id)}">
-                          <a class="xtag-d-snippet" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.text || '查看原文')}</a>
+                          <a class="xtag-d-snippet" style="font-weight:700;color:#f8fafc;margin-bottom:3px;" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(pTitle)}</a>
+                          <a class="xtag-d-snippet" style="font-size:12px;color:#9ca3af;" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.text || '')}</a>
                           <div class="xtag-d-meta">
                             <span>${escapeHtml(formatShortDate(p.savedAt))}</span>
                             <div class="xtag-d-actions">
@@ -1538,7 +1548,8 @@
                             </div>
                           </div>
                         </div>
-                      `).join('')}
+                      `;
+                      }).join('')}
                     </div>
                   </div>
                 `;

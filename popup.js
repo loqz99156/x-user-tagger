@@ -304,6 +304,24 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  function getPostTitle(p) {
+    if (p && p.title && p.title.trim()) return p.title.trim();
+    const firstLine = String((p && (p.fullText || p.text)) || '')
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^#+\s*/, '').trim())
+      .find(Boolean) || '';
+    if (!firstLine) return '（查看原文）';
+    return firstLine.length > 42 ? firstLine.slice(0, 42) + '…' : firstLine;
+  }
+
+  function getPostPreview(p, title) {
+    const raw = String((p && (p.text || p.fullText)) || '').replace(/\s+/g, ' ').trim();
+    if (!raw) return '';
+    const cleanTitle = title.replace(/…$/, '');
+    if (raw === title || raw === cleanTitle) return '';
+    return raw;
+  }
+
   function renderPostsTab() {
     const allPosts = Object.values(state.posts || {}).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
 
@@ -350,9 +368,10 @@
       if (!q) return true;
       const inHandle = (p.handle || '').toLowerCase().includes(q);
       const inName = (p.displayName || (user && user.displayName) || '').toLowerCase().includes(q);
-      const inText = (p.text || '').toLowerCase().includes(q);
+      const inTitle = getPostTitle(p).toLowerCase().includes(q);
+      const inText = ((p.fullText || p.text || '')).toLowerCase().includes(q);
       const inTags = tags.some((t) => t.label.toLowerCase().includes(q));
-      return inHandle || inName || inText || inTags;
+      return inHandle || inName || inTitle || inText || inTags;
     });
 
     if (filtered.length === 0) {
@@ -394,18 +413,23 @@
         return `<span class="tag-pill" style="background:${hexToRgba(color, 0.2)};border-color:${hexToRgba(color, 0.5)};color:#f8fafc;">${escapeHtml(t.label)}</span>`;
       }).join('');
 
-      const postsHtml = posts.map((p) => `
-        <div class="post-sub-item" data-post-id="${escapeHtml(p.id)}">
-          <a class="post-snippet" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.text || '查看原文')}</a>
-          <div class="post-meta">
-            <span>${escapeHtml(formatShortDate(p.savedAt))}</span>
-            <div class="post-sub-actions">
-              <a class="icon-btn icon-btn-link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">原文 ↗</a>
-              <button type="button" class="icon-btn is-danger js-delete-post" title="取消标记这篇文章">移除</button>
+      const postsHtml = posts.map((p) => {
+        const title = getPostTitle(p);
+        const preview = getPostPreview(p, title);
+        return `
+          <div class="post-sub-item" data-post-id="${escapeHtml(p.id)}">
+            <a class="post-title" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>
+            ${preview ? `<a class="post-snippet" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(preview)}</a>` : ''}
+            <div class="post-meta">
+              <span>${escapeHtml(formatShortDate(p.savedAt))}</span>
+              <div class="post-sub-actions">
+                <a class="icon-btn icon-btn-link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">原文 ↗</a>
+                <button type="button" class="icon-btn is-danger js-delete-post" title="取消标记这篇文章">移除</button>
+              </div>
             </div>
           </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
 
       return `
         <div class="post-group ${isOpen ? 'is-open' : ''}" data-handle="${escapeHtml(handle)}">
@@ -968,6 +992,7 @@
             url: (p && p.url) || `https://x.com/${handle}/status/${id}`,
             handle,
             displayName: (p && p.displayName) || '@' + handle,
+            title: (p && p.title) || '',
             text: (p && p.text) || '',
             fullText: (p && p.fullText) || (p && p.text) || '',
             savedAt: (p && p.savedAt) || Date.now()

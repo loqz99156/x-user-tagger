@@ -177,6 +177,16 @@ function formatDateFilePrefix(ts) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function deriveTitle(explicitTitle, fullText) {
+  if (explicitTitle && String(explicitTitle).trim()) return String(explicitTitle).trim();
+  const firstLine = String(fullText || '')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^#+\s*/, '').trim())
+    .find(Boolean) || '';
+  if (!firstLine) return 'Untitled Post';
+  return firstLine.length > 48 ? firstLine.slice(0, 48) + '…' : firstLine;
+}
+
 function enrichPosts(backup) {
   return Object.values(backup.posts)
     .filter((p) => p && p.id && p.handle)
@@ -185,6 +195,7 @@ function enrichPosts(backup) {
       const user = backup.users[handle];
       const authorTags = Array.isArray(user?.tags) ? user.tags.map((t) => t.label) : [];
       const fullText = (p.fullText || p.text || '').trim();
+      const title = deriveTitle(p.title, fullText);
       return {
         id: String(p.id),
         url: p.url || `https://x.com/${handle}/status/${p.id}`,
@@ -192,6 +203,7 @@ function enrichPosts(backup) {
         displayName: user?.displayName || p.displayName || '@' + handle,
         authorTags,
         authorNote: user?.note || '',
+        title,
         text: p.text || '',
         fullText,
         savedAt: Number(p.savedAt) || 0,
@@ -257,12 +269,15 @@ function renderPostMarkdownFile(p) {
     : ' []';
   const lines = [
     '---',
+    `title: "${(p.title || '').replace(/"/g, '\\"')}"`,
     `author: "${(p.displayName || '').replace(/"/g, '\\"')}"`,
     `handle: "@${p.handle}"`,
     `tags:${yamlTags}`,
     `url: "${p.url}"`,
     `saved_at: "${p.savedAtIso || ''}"`,
     '---',
+    '',
+    `# ${p.title || 'Untitled Post'}`,
     '',
     p.fullText || p.text || '',
     ''
@@ -388,6 +403,7 @@ async function fetchFullPostViaFxTwitter(post) {
     return {
       ...post,
       displayName: tweet.author?.name || post.displayName,
+      title: deriveTitle(tweet.article?.title || post.title, fullText),
       fullText,
       quoteText,
       images,
