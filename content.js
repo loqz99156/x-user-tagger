@@ -109,36 +109,65 @@
 
     let tweetId = null;
     let url = '';
+    const normHandle = normalizeHandle(handle);
 
-    // 1. 优先从本推文的 <time> 或 status/article 链接提取 ID
-    const postLinks = article.querySelectorAll('a[href*="/status/"], a[href*="/article/"]');
-    for (const a of postLinks) {
+    // 1. 优先匹配当前推文自身的 <time> 链接（最稳定，时间线与回复区一致）
+    const timeLinks = article.querySelectorAll('a[href*="/status/"], a[href*="/article/"]');
+    for (const a of timeLinks) {
       if (a.closest('article[data-testid="tweet"]') !== article) continue;
+      if (!a.querySelector('time')) continue;
       const href = a.getAttribute('href') || '';
       const m = href.match(/\/([A-Za-z0-9_]{1,15})\/(status|article)\/(\d+)/);
-      if (m) {
+      if (m && normalizeHandle(m[1]) === normHandle) {
         tweetId = m[3];
         url = `https://x.com/${m[1]}/${m[2]}/${m[3]}`;
-        if (a.querySelector('time')) break;
+        break;
       }
     }
 
-    // 2. 推文详情页 / 长文页主贴兜底从当前 URL 提取
+    // 2. 推文/长文详情页主贴（<time> 不在 User-Name 旁时）优先匹配当前浏览器 URL
+    const pathMatch = location.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(status|article)\/(\d+)/);
+    const isDetailPageForAuthor = Boolean(pathMatch && normalizeHandle(pathMatch[1]) === normHandle);
+    if (!tweetId && isDetailPageForAuthor) {
+      // 确认该 article 确实是详情页主贴（或不含其他 status 的 <time> 链接）
+      const hasOtherTimeLink = Array.from(timeLinks).some((a) => {
+        if (a.closest('article[data-testid="tweet"]') !== article) return false;
+        if (!a.querySelector('time')) return false;
+        const href = a.getAttribute('href') || '';
+        return !href.includes(`/${pathMatch[3]}`);
+      });
+      if (!hasOtherTimeLink) {
+        tweetId = pathMatch[3];
+        url = `https://x.com/${pathMatch[1]}/${pathMatch[2]}/${pathMatch[3]}`;
+      }
+    }
+
+    // 3. 兜底：从本推文中匹配同作者的 status/article 链接（绝不误抓正文里引用的别人推文）
     if (!tweetId) {
-      const m = location.pathname.match(/\/([A-Za-z0-9_]{1,15})\/(status|article)\/(\d+)/);
-      if (m) {
-        tweetId = m[3];
-        url = `https://x.com/${m[1]}/${m[2]}/${m[3]}`;
+      for (const a of timeLinks) {
+        if (a.closest('article[data-testid="tweet"]') !== article) continue;
+        const href = a.getAttribute('href') || '';
+        const m = href.match(/\/([A-Za-z0-9_]{1,15})\/(status|article)\/(\d+)/);
+        if (m && normalizeHandle(m[1]) === normHandle) {
+          tweetId = m[3];
+          url = `https://x.com/${m[1]}/${m[2]}/${m[3]}`;
+          break;
+        }
       }
     }
 
     if (!tweetId) return null;
 
-    // 提取推文/长文完整正文（避开嵌套引用推文）
+    // 提取推文/长文完整正文（避开嵌套引用推文；详情页兼容 primaryColumn 下的长文容器）
     let explicitTitle = '';
     let fullText = '';
-    const articleTitleEl = article.querySelector('[data-testid="twitter-article-title"]');
-    const articleBodyEl = article.querySelector('[data-testid="twitterArticleReadView"], [data-testid="longformRichTextComponent"]');
+    const primaryCol = isDetailPageForAuthor ? document.querySelector('main [data-testid="primaryColumn"]') : null;
+    const articleTitleEl =
+      article.querySelector('[data-testid="twitter-article-title"]') ||
+      (primaryCol && primaryCol.querySelector('[data-testid="twitter-article-title"]'));
+    const articleBodyEl =
+      article.querySelector('[data-testid="twitterArticleReadView"], [data-testid="longformRichTextComponent"]') ||
+      (primaryCol && primaryCol.querySelector('[data-testid="twitterArticleReadView"], [data-testid="longformRichTextComponent"]'));
     if (articleTitleEl || articleBodyEl) {
       const parts = [];
       if (articleTitleEl) {
@@ -285,6 +314,24 @@
         openTagPopover(handle, displayName, addBtn, tweetInfo);
       });
       wrap.appendChild(addBtn);
+
+      // 即使该博主还没打标签，只要这篇文章已被标星，也在 + 标签 旁显示金色 ★ 保持一致
+      if (isStarred && tweetInfo) {
+        const starBtn = document.createElement('button');
+        starBtn.type = 'button';
+        starBtn.className = 'xtag-star-btn is-starred';
+        starBtn.textContent = '★';
+        starBtn.title = '已标记这篇文章（点击取消）';
+        starBtn.addEventListener('pointerdown', stopBubble);
+        starBtn.addEventListener('mousedown', stopBubble);
+        starBtn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          await toggleStarPost(tweetInfo);
+          scheduleScan();
+        });
+        wrap.appendChild(starBtn);
+      }
     }
   }
 
