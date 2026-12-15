@@ -42,6 +42,16 @@ function parseArgs(argv) {
       flags.withNotes = true;
     } else if (arg === '--group-by-author') {
       flags.groupByAuthor = true;
+    } else if (arg === '--list' || arg === '-l') {
+      flags.list = true;
+    } else if (arg === '--ids') {
+      flags.ids = argv[++i];
+    } else if (arg.startsWith('--ids=')) {
+      flags.ids = arg.slice('--ids='.length);
+    } else if (arg === '--pick') {
+      flags.pick = argv[++i];
+    } else if (arg.startsWith('--pick=')) {
+      flags.pick = arg.slice('--pick='.length);
     } else if (arg === '-f' || arg === '--file') {
       flags.file = argv[++i];
     } else if (arg.startsWith('--file=')) {
@@ -226,6 +236,25 @@ function filterPosts(backup, flags) {
   if (flags.author) {
     const aq = normalizeHandle(flags.author);
     posts = posts.filter((p) => p.handle.includes(aq));
+  }
+  if (flags.ids) {
+    const idSet = new Set(
+      String(flags.ids)
+        .split(/[\s,，]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
+    posts = posts.filter((p) => idSet.has(p.id));
+  }
+  if (flags.pick) {
+    const indices = String(flags.pick)
+      .split(/[\s,，]+/)
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= posts.length);
+    const seen = new Set();
+    posts = indices
+      .filter((n) => !seen.has(n) && seen.add(n))
+      .map((n) => posts[n - 1]);
   }
   if (Number.isFinite(flags.limit) && flags.limit > 0) {
     posts = posts.slice(0, flags.limit);
@@ -420,6 +449,18 @@ async function fetchFullPostViaFxTwitter(post) {
   }
 }
 
+function printPostsCompactList(posts) {
+  if (posts.length === 0) {
+    console.log('No starred posts matched the current filters.');
+    return;
+  }
+  console.log(`# Starred X Posts Index (${posts.length})\n`);
+  posts.forEach((p, idx) => {
+    const tagStr = p.authorTags.length ? ` [${p.authorTags.join(', ')}]` : '';
+    console.log(`${idx + 1}. **${p.title}** — ${p.displayName} (@${p.handle})${tagStr} · ${formatDate(p.savedAt)} (id: ${p.id})`);
+  });
+}
+
 function cmdPosts(backup, flags) {
   const posts = filterPosts(backup, flags);
   let exportInfo = null;
@@ -428,18 +469,36 @@ function cmdPosts(backup, flags) {
   }
 
   if (flags.json) {
+    const payloadPosts = flags.list
+      ? posts.map((p, idx) => ({
+          index: idx + 1,
+          id: p.id,
+          title: p.title,
+          displayName: p.displayName,
+          handle: p.handle,
+          authorTags: p.authorTags,
+          url: p.url,
+          savedAt: p.savedAt,
+          savedAtIso: p.savedAtIso
+        }))
+      : posts;
     console.log(JSON.stringify({
       sourceFile: backup.filePath,
       exportedAt: backup.exportedAt,
       count: posts.length,
       ...(exportInfo ? { exportedDir: exportInfo.outDir, exportedFiles: exportInfo.written } : {}),
-      posts
+      posts: payloadPosts
     }, null, 2));
     return;
   }
 
   if (exportInfo) {
     console.log(`Exported ${exportInfo.written.length} Markdown file(s) to ${exportInfo.outDir}`);
+    return;
+  }
+
+  if (flags.list) {
+    printPostsCompactList(posts);
     return;
   }
 
@@ -634,8 +693,8 @@ function printHelp() {
   console.log(`xtag - AI-friendly CLI for X User Tagger
 
 Commands:
-  xtag posts   [--since 7d|24h|2w|YYYY-MM-DD] [--tag <label>] [--author <handle>] [--limit N] [--group-by-author] [--out-dir <dir>] [--json]
-  xtag fetch   [--since 7d|24h|2w|YYYY-MM-DD] [--tag <label>] [--author <handle>] [--limit N] [--group-by-author] [--out-dir <dir>] [--json]
+  xtag posts   [--list] [--since 7d|24h|2w|YYYY-MM-DD] [--tag <label>] [--author <handle>] [--pick 1,3] [--ids id1,id2] [--limit N] [--group-by-author] [--out-dir <dir>] [--json]
+  xtag fetch   [--since 7d|24h|2w|YYYY-MM-DD] [--tag <label>] [--author <handle>] [--pick 1,3] [--ids id1,id2] [--limit N] [--group-by-author] [--out-dir <dir>] [--json]
                Fetches full untruncated tweet & X Article text online (via api.fxtwitter.com) for starred posts.
   xtag users   [--tag <label>] [--blocked] [--official-blocked] [--with-notes] [--limit N] [--json]
   xtag search  <keyword> [--json]
@@ -644,6 +703,9 @@ Commands:
 Global options:
   -f, --file <path>   Path to exported JSON backup (or set XTAG_DATA_FILE).
                       Auto-discovers the newest x-user-tags-*.json in ./, ~/.x-user-tagger/, ~/Downloads/, ~/Desktop/.
+  -l, --list          Compact numbered index of starred posts (index, title, author, tags, id).
+  --pick <1,3,5>      Select specific posts by 1-based index from the filtered list.
+  --ids <id1,id2>     Select specific posts by tweet/article ID.
   -o, --out-dir <dir> Write each matched starred post as a standalone Markdown (.md) file with YAML frontmatter.
   --json              Structured JSON output for AI agents & scripts.
   -h, --help          Show this help.

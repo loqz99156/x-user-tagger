@@ -1,49 +1,51 @@
 ---
 name: x-user-tagger
-description: Read, filter, search, and summarize starred X (Twitter) posts, tagged authors, and personal notes exported by the X User Tagger browser extension. Use whenever the user asks to review their starred X articles/posts, generate a weekly X reading digest, list tagged X creators (e.g., 优质博主 / 干货输出), or search their X notes.
+description: List, filter, selectively download as Markdown, and summarize starred X (Twitter) posts/articles, tagged authors, and notes from the X User Tagger browser extension. Use whenever the user asks how many starred X posts they have, wants to pick specific starred articles to download to a folder, wants a weekly X reading digest, or wants to search tagged X creators and notes.
 ---
 
 # X User Tagger Skill
 
-Use the zero-dependency `xtag` CLI (`cli/xtag.mjs`) to query the user's local X User Tagger JSON backup (`x-user-tags-*.json`).
+Use the zero-dependency `xtag` CLI (`cli/xtag.mjs`, or `xtag` after `npm link`) to query and download starred posts from the user's local X User Tagger JSON backup (`x-user-tags-*.json`).
 
-## Locating the CLI & Data File
+## Locating the Data File
 
-- If `xtag` is installed globally (via `npm link`), run `xtag ...`.
-- Otherwise, run `node <repo_path>/cli/xtag.mjs ...`.
-- By default, `xtag` automatically picks the most recently modified `x-user-tags-*.json` in `./`, `~/.x-user-tagger/`, `~/Downloads/`, or `~/Desktop/`.
-- Override with `--file <path>` or environment variable `XTAG_DATA_FILE`.
+- By default, `xtag` automatically discovers the newest `x-user-tags-*.json` in `./`, `~/.x-user-tagger/`, `~/Downloads/`, or `~/Desktop/`.
+- Override with `--file <path>` or `XTAG_DATA_FILE`.
+- If no backup file exists (or `exportedAt` is stale), remind the user to click **「备份 → 手动导出 JSON」** (or enable **定时自动下载**) in the extension popup.
 
-## Core Commands (Always prefer `--json` when summarizing or analyzing)
+## Interactive Workflow: Browse & Selectively Download Starred Articles
 
-1. **Read starred posts with full body text (great for periodic digests / weekly reviews)**:
+When the user asks to see their starred articles and download selected ones to a chosen directory:
+
+1. **Step 1 — List numbered index first**:
    ```bash
-   xtag posts --since 7d --json
-   xtag posts --tag 干货输出 --since 30d --json
-   xtag posts --since 7d --out-dir ./starred-notes
+   xtag posts --list --json
    ```
-2. **Fetch full untruncated text online (for posts collapsed behind "Show more" or X Articles)**:
+   (Add `--since 7d`, `--tag <label>`, or `--author <handle>` if the user specifies filters.)
+   Present a clean numbered table/list showing `index`, `title`, `displayName (@handle)`, `authorTags`, and `savedAt`, along with the total count.
+2. **Step 2 — Ask which articles & where to save** (unless the user already specified both).
+3. **Step 3 — Fetch full text & download selected posts to the target directory**:
    ```bash
-   xtag fetch --since 7d --json
-   xtag fetch --since 7d --out-dir ./starred-notes
+   xtag fetch --pick 1,3 --out-dir <target_dir> --json
    ```
-3. **List tagged or blocked X accounts**:
-   ```bash
-   xtag users --tag 优质博主 --json
-   xtag users --with-notes --json
-   xtag users --blocked --json
-   ```
-4. **Full-text search across authors, notes, and starred posts**:
-   ```bash
-   xtag search "AI" --json
-   ```
-5. **Overview statistics**:
-   ```bash
-   xtag stats --json
-   ```
+   (Use the exact same `--since` / `--tag` / `--author` filters if `--pick` indices came from a filtered list, or pass `--ids <id1,id2>` directly for unambiguous selection!)
+   Report the exact saved `.md` file paths with clickable links.
 
-## Recommended Workflow for Periodic Reading Digests
+## Other Useful Commands
 
-1. Run `xtag posts --since 7d --json` (or the timeframe the user requested).
-2. If the CLI reports that no backup file is found (or if `exportedAt` is older than expected), remind the user to click **「备份 → 导出 JSON 备份文件」** in the X User Tagger extension popup (default downloads to `~/Downloads/`).
-3. Group the returned posts by author tag or topic, summarize key takeaways, and include clickable links (`url`) back to each original X post so the user can revisit them easily.
+- **Weekly digest / full text reading**:
+  ```bash
+  xtag fetch --since 7d --json
+  ```
+- **List tagged or blocked accounts**:
+  ```bash
+  xtag users --tag 优质博主 --json
+  ```
+- **Search across users, notes, and starred posts**:
+  ```bash
+  xtag search "AI" --json
+  ```
+- **Stats overview**:
+  ```bash
+  xtag stats --json
+  ```
