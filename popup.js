@@ -3,6 +3,7 @@
   const {
     ACTION_COOLDOWN_MS,
     DEFAULT_PRESETS,
+    DEFAULT_AUTO_BACKUP,
     DEFAULT_FOLLOW_SCAN,
     COLOR_PALETTE,
     normalizeHandle,
@@ -22,7 +23,8 @@
     users: {},
     presets: [],
     settings: {
-      blockedTags: []
+      blockedTags: [],
+      autoBackup: { ...DEFAULT_AUTO_BACKUP }
     },
     posts: {},
     followScan: { ...DEFAULT_FOLLOW_SCAN }
@@ -63,6 +65,12 @@
   const importBtn = document.getElementById('import-btn');
   const importFileInput = document.getElementById('import-file');
   const backupStatus = document.getElementById('backup-status');
+  const autoBackupEnabledEl = document.getElementById('auto-backup-enabled');
+  const autoBackupFreqEl = document.getElementById('auto-backup-freq');
+  const autoBackupTimeEl = document.getElementById('auto-backup-time');
+  const autoBackupOverwriteEl = document.getElementById('auto-backup-overwrite');
+  const autoBackupNowBtn = document.getElementById('auto-backup-now-btn');
+  const autoBackupMetaEl = document.getElementById('auto-backup-meta');
 
   function switchTab(target) {
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === target));
@@ -804,6 +812,79 @@
     renderPresetsTab();
   });
 
+  function renderAutoBackupSection() {
+    const ab = (state.settings && state.settings.autoBackup) || DEFAULT_AUTO_BACKUP;
+    autoBackupEnabledEl.checked = Boolean(ab.enabled);
+    autoBackupFreqEl.value = ab.frequency || 'daily';
+    autoBackupTimeEl.value = ab.time || '09:00';
+    autoBackupOverwriteEl.checked = ab.overwrite !== false;
+
+    const updateMeta = (scheduledTime) => {
+      const lines = [];
+      if (ab.enabled && scheduledTime) {
+        lines.push(`下次自动下载：${formatShortDate(scheduledTime)}`);
+      } else if (ab.enabled) {
+        lines.push(`已开启（${ab.time} 自动执行）`);
+      } else {
+        lines.push('定时自动下载当前未开启');
+      }
+      if (ab.lastRunAt) {
+        lines.push(`上次自动下载：${formatShortDate(ab.lastRunAt)}`);
+      }
+      autoBackupMetaEl.innerHTML = lines.map((l) => escapeHtml(l)).join('<br/>');
+    };
+
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+      chrome.runtime.sendMessage({ type: 'XTAG_GET_NEXT_BACKUP_TIME' }, (res) => {
+        if (chrome.runtime.lastError) {
+          updateMeta(0);
+          return;
+        }
+        updateMeta(res && res.scheduledTime ? res.scheduledTime : 0);
+      });
+    } else {
+      updateMeta(0);
+    }
+  }
+
+  async function saveAutoBackupFromUI() {
+    const prev = (state.settings && state.settings.autoBackup) || DEFAULT_AUTO_BACKUP;
+    state.settings = {
+      ...(state.settings || { blockedTags: [] }),
+      autoBackup: {
+        ...prev,
+        enabled: Boolean(autoBackupEnabledEl.checked),
+        frequency: autoBackupFreqEl.value || 'daily',
+        time: /^\d{2}:\d{2}$/.test(autoBackupTimeEl.value || '') ? autoBackupTimeEl.value : '09:00',
+        overwrite: Boolean(autoBackupOverwriteEl.checked)
+      }
+    };
+    await saveSettings(state.settings);
+    setTimeout(renderAutoBackupSection, 150);
+  }
+
+  autoBackupEnabledEl.addEventListener('change', saveAutoBackupFromUI);
+  autoBackupFreqEl.addEventListener('change', saveAutoBackupFromUI);
+  autoBackupTimeEl.addEventListener('change', saveAutoBackupFromUI);
+  autoBackupOverwriteEl.addEventListener('change', saveAutoBackupFromUI);
+
+  autoBackupNowBtn.addEventListener('click', () => {
+    autoBackupNowBtn.disabled = true;
+    autoBackupNowBtn.textContent = '下载中...';
+    chrome.runtime.sendMessage({ type: 'XTAG_RUN_AUTO_BACKUP_NOW' }, (res) => {
+      autoBackupNowBtn.disabled = false;
+      autoBackupNowBtn.textContent = '立即测试';
+      if (chrome.runtime.lastError || !res || !res.ok) {
+        backupStatus.classList.add('is-error');
+        backupStatus.textContent = `自动下载失败：${(res && res.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || '未知错误'}`;
+      } else {
+        backupStatus.classList.remove('is-error');
+        backupStatus.textContent = `已自动下载备份文件：${res.filename}`;
+        renderAutoBackupSection();
+      }
+    });
+  });
+
   // 导出 JSON
   exportBtn.addEventListener('click', () => {
     const payload = {
@@ -870,6 +951,7 @@
           ...(Array.isArray(data.settings.blockedTags) ? data.settings.blockedTags : [])
         ]);
         state.settings = {
+          ...(state.settings || {}),
           blockedTags: Array.from(mergedBlocked)
         };
         await saveSettings(state.settings);
@@ -932,6 +1014,7 @@
     renderFollowTab();
     renderOfficialTab();
     renderPresetsTab();
+    renderAutoBackupSection();
 
     chrome.storage.onChanged.addListener(async (changes, area) => {
       if (area !== 'local') return;
@@ -942,6 +1025,7 @@
       renderFollowTab();
       renderOfficialTab();
       renderPresetsTab();
+      renderAutoBackupSection();
     });
   }
 

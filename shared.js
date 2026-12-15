@@ -22,8 +22,17 @@
     pendingUnfollow: null
   };
 
+  const DEFAULT_AUTO_BACKUP = {
+    enabled: false,
+    frequency: 'daily', // 'daily' | 'every3days' | 'weekly'
+    time: '09:00',
+    overwrite: true,
+    lastRunAt: 0
+  };
+
   const DEFAULT_SETTINGS = {
-    blockedTags: []
+    blockedTags: [],
+    autoBackup: { ...DEFAULT_AUTO_BACKUP }
   };
 
   const DEFAULT_PRESETS = [
@@ -148,8 +157,18 @@
             const rawSettings = safeRes[STORAGE_KEYS.SETTINGS] && typeof safeRes[STORAGE_KEYS.SETTINGS] === 'object'
               ? safeRes[STORAGE_KEYS.SETTINGS]
               : {};
+            const rawAuto = rawSettings.autoBackup && typeof rawSettings.autoBackup === 'object'
+              ? rawSettings.autoBackup
+              : {};
             const settings = {
-              blockedTags: Array.isArray(rawSettings.blockedTags) ? rawSettings.blockedTags : []
+              blockedTags: Array.isArray(rawSettings.blockedTags) ? rawSettings.blockedTags : [],
+              autoBackup: {
+                enabled: Boolean(rawAuto.enabled),
+                frequency: ['daily', 'every3days', 'weekly'].includes(rawAuto.frequency) ? rawAuto.frequency : 'daily',
+                time: /^\d{2}:\d{2}$/.test(rawAuto.time || '') ? rawAuto.time : '09:00',
+                overwrite: rawAuto.overwrite !== false,
+                lastRunAt: Number(rawAuto.lastRunAt) || 0
+              }
             };
             const posts = safeRes[STORAGE_KEYS.POSTS] && typeof safeRes[STORAGE_KEYS.POSTS] === 'object'
               ? safeRes[STORAGE_KEYS.POSTS]
@@ -280,6 +299,7 @@
     ACTION_COOLDOWN_MS,
     DEFAULT_PRESETS,
     DEFAULT_SETTINGS,
+    DEFAULT_AUTO_BACKUP,
     DEFAULT_FOLLOW_SCAN,
     COLOR_PALETTE,
     normalizeHandle,

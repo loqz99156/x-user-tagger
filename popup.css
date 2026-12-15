@@ -703,3 +703,78 @@ body {
 .status-msg.is-error {
   color: #ef4444;
 }
+
+.backup-check-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e7e9ea;
+  margin-bottom: 9px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.backup-check-row.is-sub {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: #9ca3af;
+  margin-top: 9px;
+  margin-bottom: 0;
+}
+
+.backup-check-row input {
+  accent-color: #1d9bf0;
+  cursor: pointer;
+}
+
+.auto-backup-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.backup-select,
+.backup-time {
+  background: #0f1419;
+  border: 1px solid #2f3336;
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: #e7e9ea;
+  font-size: 12px;
+  outline: none;
+  font-family: inherit;
+}
+
+.backup-select {
+  flex: 1;
+}
+
+.backup-time {
+  width: 96px;
+  color-scheme: dark;
+}
+
+.backup-select:focus,
+.backup-time:focus {
+  border-color: #1d9bf0;
+}
+
+.btn-compact {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.auto-backup-meta {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #71767b;
+  line-height: 1.5;
+}
+
+.backup-btn-row {
+  display: flex;
+  gap: 8px;
+}

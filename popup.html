@@ -93,19 +93,39 @@
       </div>
     </section>
 
-    <!-- Tab 3: 备份同步 -->
+    <!-- Tab 6: 备份同步 -->
     <section class="tab-panel" id="tab-backup">
       <div class="card">
-        <div class="card-title">数据导出</div>
-        <p class="card-desc">将你标记的所有博主、备注与常用标签导出为 JSON 文件，方便换设备或定期备份。</p>
-        <button type="button" class="btn btn-primary full-width" id="export-btn">导出 JSON 备份文件</button>
+        <div class="card-title">定时自动下载备份</div>
+        <p class="card-desc">按设定时间自动静默下载 JSON 到浏览器的默认下载目录，方便 `xtag` CLI 或 AI 定期读取最新星标文章。</p>
+        <label class="backup-check-row">
+          <input type="checkbox" id="auto-backup-enabled" />
+          <span>开启定时自动下载</span>
+        </label>
+        <div class="auto-backup-row">
+          <select id="auto-backup-freq" class="backup-select">
+            <option value="daily">每天</option>
+            <option value="every3days">每 3 天</option>
+            <option value="weekly">每周</option>
+          </select>
+          <input type="time" id="auto-backup-time" class="backup-time" value="09:00" />
+          <button type="button" class="btn btn-secondary btn-compact" id="auto-backup-now-btn" title="立即执行一次自动下载测试">立即测试</button>
+        </div>
+        <label class="backup-check-row is-sub">
+          <input type="checkbox" id="auto-backup-overwrite" checked />
+          <span>覆盖固定文件 x-user-tags-latest.json（推荐，不堆积旧文件）</span>
+        </label>
+        <div class="auto-backup-meta" id="auto-backup-meta"></div>
       </div>
 
       <div class="card">
-        <div class="card-title">数据导入</div>
-        <p class="card-desc">选择之前导出的 JSON 文件，自动与现有数据合并（同用户名以导入文件为准）。</p>
-        <input type="file" id="import-file" accept=".json,application/json" hidden />
-        <button type="button" class="btn btn-secondary full-width" id="import-btn">选择 JSON 文件导入</button>
+        <div class="card-title">手动导出与导入</div>
+        <p class="card-desc">可随时手动导出 JSON，或选择之前导出的文件自动合并数据。</p>
+        <div class="backup-btn-row">
+          <button type="button" class="btn btn-primary" id="export-btn" style="flex:1;">手动导出 JSON</button>
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
+          <button type="button" class="btn btn-secondary" id="import-btn" style="flex:1;">导入 JSON</button>
+        </div>
         <div class="status-msg" id="backup-status"></div>
       </div>
 

@@ -88,7 +88,7 @@ xtag search "AI" --json
 xtag stats
 ```
 
-- **Auto-discovery**: Automatically reads the newest `x-user-tags-*.json` exported from the extension in `./`, `~/.x-user-tagger/`, `~/Downloads/`, or `~/Desktop/` (override with `--file <path>` or `XTAG_DATA_FILE`).
+- **Auto-discovery & Scheduled Auto-Backup**: Enable **Scheduled Auto-Download** in the extension's **Backup (`备份`)** tab (daily / every 3 days / weekly at your chosen time, overwriting `x-user-tags-latest.json` in Downloads by default). `xtag` automatically reads the newest `x-user-tags-*.json` in `./`, `~/.x-user-tagger/`, `~/Downloads/`, or `~/Desktop/` (override with `--file <path>` or `XTAG_DATA_FILE`).
 - **Agent Skill**: Copy `skills/x-user-tagger` into `~/.agents/skills/x-user-tagger` so AI agents can automatically discover and invoke `xtag` when you ask for a weekly X reading digest.
 
 ## Author

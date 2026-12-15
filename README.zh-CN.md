@@ -90,7 +90,7 @@ xtag search "AI" --json
 xtag stats
 ```
 
-- **自动发现最新导出文件**：无需手动传路径，默认自动读取 `./`、`~/.x-user-tagger/`、`~/Downloads/`、`~/Desktop/` 中最新一份 `x-user-tags-*.json`（也支持 `--file <路径>` 或环境变量 `XTAG_DATA_FILE` 指定）。
+- **定时自动下载 + 自动发现**：在插件的 **「备份」** 页签可开启 **「定时自动下载备份」**（支持每天 / 每 3 天 / 每周按指定时间自动静默更新 `~/Downloads/x-user-tags-latest.json`，默认覆盖不堆积旧文件）。`xtag` 会自动读取 `./`、`~/.x-user-tagger/`、`~/Downloads/`、`~/Desktop/` 中最新一份 `x-user-tags-*.json`（也支持 `--file <路径>` 或环境变量 `XTAG_DATA_FILE` 指定）。
 - **接入 AI Agent Skill**：把 `skills/x-user-tagger` 复制到 `~/.agents/skills/x-user-tagger`，以后直接对 AI 说「帮我总结这周 X 上打星标的文章」即可自动调用。
 
 ## 作者
