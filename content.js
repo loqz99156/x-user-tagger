@@ -112,24 +112,25 @@
     const normHandle = normalizeHandle(handle);
 
     // 1. 优先匹配当前推文自身的 <time> 链接（最稳定，时间线与回复区一致）
-    const timeLinks = article.querySelectorAll('a[href*="/status/"], a[href*="/article/"]');
+    const timeLinks = article.querySelectorAll('a[href*="/status/"], a[href*="/article/"], a[href*="/articles/"]');
     for (const a of timeLinks) {
       if (a.closest('article[data-testid="tweet"]') !== article) continue;
       if (!a.querySelector('time')) continue;
       const href = a.getAttribute('href') || '';
-      const m = href.match(/\/([A-Za-z0-9_]{1,15})\/(status|article)\/(\d+)/);
-      if (m && normalizeHandle(m[1]) === normHandle) {
+      const m = href.match(/\/([A-Za-z0-9_]{1,15})\/(status|article|articles)\/(\d+)/);
+      if (m && (normalizeHandle(m[1]) === normHandle || normalizeHandle(m[1]) === 'i')) {
         tweetId = m[3];
         url = `https://x.com/${m[1]}/${m[2]}/${m[3]}`;
         break;
       }
     }
 
-    // 2. 推文/长文详情页主贴（<time> 不在 User-Name 旁时）优先匹配当前浏览器 URL
-    const pathMatch = location.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(status|article)\/(\d+)/);
-    const isDetailPageForAuthor = Boolean(pathMatch && normalizeHandle(pathMatch[1]) === normHandle);
+    // 2. 推文/长文详情页主贴（兼容 /<handle>/status|article|articles/<id> 及 /i/article/<id>）
+    const pathMatch = location.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(status|article|articles)\/(\d+)/);
+    const isDetailPageForAuthor = Boolean(
+      pathMatch && (normalizeHandle(pathMatch[1]) === normHandle || normalizeHandle(pathMatch[1]) === 'i')
+    );
     if (!tweetId && isDetailPageForAuthor) {
-      // 确认该 article 确实是详情页主贴（或不含其他 status 的 <time> 链接）
       const hasOtherTimeLink = Array.from(timeLinks).some((a) => {
         if (a.closest('article[data-testid="tweet"]') !== article) return false;
         if (!a.querySelector('time')) return false;
@@ -142,13 +143,13 @@
       }
     }
 
-    // 3. 兜底：从本推文中匹配同作者的 status/article 链接（绝不误抓正文里引用的别人推文）
+    // 3. 兜底：从本推文中匹配同作者或 /i/article 的链接（绝不误抓正文里引用的别人推文）
     if (!tweetId) {
       for (const a of timeLinks) {
         if (a.closest('article[data-testid="tweet"]') !== article) continue;
         const href = a.getAttribute('href') || '';
-        const m = href.match(/\/([A-Za-z0-9_]{1,15})\/(status|article)\/(\d+)/);
-        if (m && normalizeHandle(m[1]) === normHandle) {
+        const m = href.match(/\/([A-Za-z0-9_]{1,15})\/(status|article|articles)\/(\d+)/);
+        if (m && (normalizeHandle(m[1]) === normHandle || normalizeHandle(m[1]) === 'i')) {
           tweetId = m[3];
           url = `https://x.com/${m[1]}/${m[2]}/${m[3]}`;
           break;
@@ -357,7 +358,8 @@
     }
 
     state.posts = nextPosts;
-    showToast(removing ? '已取消标记这篇文章' : '已标记文章，可在右上角「文章」页随时回看');
+    const total = Object.keys(nextPosts).length;
+    showToast(removing ? `已取消标记这篇文章（当前共 ${total} 篇）` : `已标记《${tweetInfo.title}》（当前共 ${total} 篇）`);
     return !removing;
   }
 
