@@ -290,23 +290,28 @@
 
   async function toggleStarPost(tweetInfo) {
     if (!tweetInfo || !tweetInfo.id) return false;
-    const nextPosts = { ...(state.posts || {}) };
-    if (nextPosts[tweetInfo.id]) {
+    const latest = await loadState();
+    const nextPosts = { ...(latest.posts || {}) };
+    const removing = Boolean(nextPosts[tweetInfo.id]);
+
+    if (removing) {
       delete nextPosts[tweetInfo.id];
-      state.posts = nextPosts;
-      await savePosts(state.posts);
-      showToast('已取消标记这篇文章');
-      return false;
     } else {
       nextPosts[tweetInfo.id] = {
         ...tweetInfo,
         savedAt: Date.now()
       };
-      state.posts = nextPosts;
-      await savePosts(state.posts);
-      showToast('已标记文章，可在右上角「文章」页随时回看');
-      return true;
     }
+
+    const ok = await savePosts(nextPosts);
+    if (!ok) {
+      showToast('插件刚更新过，请先刷新当前 X 页面后再标记文章');
+      return !removing;
+    }
+
+    state.posts = nextPosts;
+    showToast(removing ? '已取消标记这篇文章' : '已标记文章，可在右上角「文章」页随时回看');
+    return !removing;
   }
 
   function findInlineRightInsertion(container, fallbackEl) {
