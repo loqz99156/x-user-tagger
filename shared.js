@@ -148,7 +148,7 @@
                 if (t && t.label && !existingPresetLabels.has(t.label)) {
                   existingPresetLabels.add(t.label);
                   presets.push({
-                    id: 'preset_sync_' + Math.random().toString(36).slice(2, 8),
+                    id: 'preset_sync_' + encodeURIComponent(t.label),
                     label: t.label,
                     color: t.color || COLOR_PALETTE[0]
                   });
@@ -184,7 +184,9 @@
               totalScanned: Number(rawScan.totalScanned) || 0,
               mutualCount: Number(rawScan.mutualCount) || 0,
               nonMutuals: Array.isArray(rawScan.nonMutuals) ? rawScan.nonMutuals : [],
-              ignoredHandles: Array.isArray(rawScan.ignoredHandles) ? rawScan.ignoredHandles : [],
+              ignoredHandles: Array.isArray(rawScan.ignoredHandles)
+                ? Array.from(new Set(rawScan.ignoredHandles.map(normalizeHandle).filter(Boolean)))
+                : [],
               pendingAutoScanAt: Number(rawScan.pendingAutoScanAt) || 0,
               pendingUnfollow: rawScan.pendingUnfollow && typeof rawScan.pendingUnfollow === 'object'
                 ? rawScan.pendingUnfollow

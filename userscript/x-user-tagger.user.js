@@ -943,7 +943,17 @@
     buildWrapContent(wrap, handle, displayName, tweetInfo);
 
     const record = state.users[handle];
-    const isBlocked = Boolean(record && record.blocked) || getMatchedBlockedTags(record).length > 0;
+    let reposterBlocked = false;
+    if (isMainTweetHeader && article) {
+      const socialCtx = article.querySelector('[data-testid="socialContext"]');
+      const link = socialCtx && (socialCtx.closest('a[href^="/"]') || socialCtx.querySelector('a[href^="/"]'));
+      const m = link ? (link.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]{1,15})(?:\/)?$/) : null;
+      if (m && !RESERVED_PATHS.has(m[1].toLowerCase())) {
+        const repRec = state.users[normalizeHandle(m[1])];
+        reposterBlocked = Boolean(repRec && repRec.blocked) || getMatchedBlockedTags(repRec).length > 0;
+      }
+    }
+    const isBlocked = Boolean(record && record.blocked) || getMatchedBlockedTags(record).length > 0 || reposterBlocked;
     if (isMainTweetHeader && article) {
       if (isBlocked) article.setAttribute('data-xtag-hidden', '1');
       else article.removeAttribute('data-xtag-hidden');

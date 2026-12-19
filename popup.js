@@ -24,6 +24,7 @@
     presets: [],
     settings: {
       blockedTags: [],
+      showViews: true,
       autoBackup: { ...DEFAULT_AUTO_BACKUP }
     },
     posts: {},
@@ -244,11 +245,12 @@
       btn.addEventListener('click', async () => {
         const handle = btn.closest('.user-item').dataset.handle;
         const label = btn.dataset.label;
-        const user = state.users[handle];
+        const latest = await loadState();
+        const nextUsers = { ...(latest.users || {}) };
+        const user = nextUsers[handle];
         if (!user) return;
 
         const nextTags = (user.tags || []).filter((t) => t.label !== label);
-        const nextUsers = { ...state.users };
         if (nextTags.length === 0 && !user.note && !user.blocked && !user.officialBlocked) {
           delete nextUsers[handle];
         } else {
@@ -267,10 +269,11 @@
     userList.querySelectorAll('.js-toggle-block-user').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const handle = btn.closest('.user-item').dataset.handle;
-        const user = state.users[handle];
+        const latest = await loadState();
+        const nextUsers = { ...(latest.users || {}) };
+        const user = nextUsers[handle];
         if (!user) return;
         const nextBlocked = !user.blocked;
-        const nextUsers = { ...state.users };
         if (!nextBlocked && (!user.tags || user.tags.length === 0) && !user.note && !user.officialBlocked) {
           delete nextUsers[handle];
         } else {
@@ -289,7 +292,8 @@
     userList.querySelectorAll('.js-delete-user').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const handle = btn.closest('.user-item').dataset.handle;
-        const next = { ...state.users };
+        const latest = await loadState();
+        const next = { ...(latest.users || {}) };
         delete next[handle];
         state.users = next;
         await saveUsers(state.users);
@@ -474,8 +478,9 @@
     postList.querySelectorAll('.js-delete-post').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = String(btn.closest('.post-sub-item').dataset.postId || '');
+        const latest = await loadState();
         const nextPosts = {};
-        for (const [k, v] of Object.entries(state.posts || {})) {
+        for (const [k, v] of Object.entries(latest.posts || {})) {
           if (String(k) === id || (v && String(v.id) === id)) continue;
           nextPosts[k] = v;
         }
@@ -525,7 +530,9 @@
 
   function renderFollowTab() {
     const scan = state.followScan || DEFAULT_FOLLOW_SCAN;
-    const ignoredSet = new Set(Array.isArray(scan.ignoredHandles) ? scan.ignoredHandles : []);
+    const ignoredSet = new Set(
+      (Array.isArray(scan.ignoredHandles) ? scan.ignoredHandles : []).map(normalizeHandle).filter(Boolean)
+    );
     const allNonMutuals = (Array.isArray(scan.nonMutuals) ? scan.nonMutuals : []).filter(
       (r) => r && !ignoredSet.has(normalizeHandle(r.handle))
     );
@@ -636,8 +643,9 @@
       btn.addEventListener('click', async () => {
         const handle = normalizeHandle(btn.dataset.handle);
         if (!handle) return;
-        const cur = state.followScan || DEFAULT_FOLLOW_SCAN;
-        const nextIgnored = new Set(Array.isArray(cur.ignoredHandles) ? cur.ignoredHandles : []);
+        const latest = await loadState();
+        const cur = latest.followScan || DEFAULT_FOLLOW_SCAN;
+        const nextIgnored = new Set((Array.isArray(cur.ignoredHandles) ? cur.ignoredHandles : []).map(normalizeHandle).filter(Boolean));
         nextIgnored.add(handle);
         state.followScan = {
           ...cur,
@@ -721,10 +729,11 @@
     officialList.querySelectorAll('.js-clear-official').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const handle = btn.closest('.user-item').dataset.handle;
-        const user = state.users[handle];
+        const latest = await loadState();
+        const nextUsers = { ...(latest.users || {}) };
+        const user = nextUsers[handle];
         if (!user) return;
 
-        const nextUsers = { ...state.users };
         if ((!user.tags || user.tags.length === 0) && !user.note && !user.blocked) {
           delete nextUsers[handle];
         } else {
@@ -1038,6 +1047,7 @@
       await saveUsers(state.users);
       renderUsersTab();
       renderPostsTab();
+      renderFollowTab();
       renderOfficialTab();
       renderPresetsTab();
 

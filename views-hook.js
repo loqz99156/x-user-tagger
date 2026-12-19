@@ -82,24 +82,43 @@
     return count > 0 ? found : null;
   }
 
-  const viewsCache = Object.create(null);
+  const viewsCache = new Map();
+  const MAX_CACHE_SIZE = 5000;
+
+  function cacheViews(views) {
+    for (const [id, num] of Object.entries(views)) {
+      viewsCache.delete(id);
+      viewsCache.set(id, num);
+    }
+    while (viewsCache.size > MAX_CACHE_SIZE) {
+      const oldestKey = viewsCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      viewsCache.delete(oldestKey);
+    }
+  }
+
+  function emitViewsFromData(data) {
+    const views = extractViewsFromJson(data);
+    if (views) {
+      cacheViews(views);
+      window.dispatchEvent(new CustomEvent('xtag-views-data', { detail: views }));
+    }
+  }
 
   function emitViews(text) {
     if (!text || !text.includes('"views"')) return;
     try {
-      const data = JSON.parse(text);
-      const views = extractViewsFromJson(data);
-      if (views) {
-        Object.assign(viewsCache, views);
-        window.dispatchEvent(new CustomEvent('xtag-views-data', { detail: views }));
-      }
+      emitViewsFromData(JSON.parse(text));
     } catch (_) {}
   }
 
+  // 暴露纯解析函数供测试与调试使用
+  window.__xtagExtractViewsFromJson = extractViewsFromJson;
+
   // content.js 就绪后主动请求一次历史缓存，确保首屏推文不漏数据
   window.addEventListener('xtag-views-request-sync', () => {
-    if (Object.keys(viewsCache).length > 0) {
-      window.dispatchEvent(new CustomEvent('xtag-views-data', { detail: { ...viewsCache } }));
+    if (viewsCache.size > 0) {
+      window.dispatchEvent(new CustomEvent('xtag-views-data', { detail: Object.fromEntries(viewsCache) }));
     }
   });
 
@@ -136,8 +155,12 @@
     if (isGraphqlUrl(this.__xtagUrl)) {
       this.addEventListener('load', function () {
         try {
-          if (this.status >= 200 && this.status < 300 && (this.responseType === '' || this.responseType === 'text')) {
-            emitViews(this.responseText);
+          if (this.status >= 200 && this.status < 300) {
+            if (this.responseType === '' || this.responseType === 'text') {
+              emitViews(this.responseText);
+            } else if (this.responseType === 'json' && this.response && typeof this.response === 'object') {
+              emitViewsFromData(this.response);
+            }
           }
         } catch (_) {}
       });

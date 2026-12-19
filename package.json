@@ -7,6 +7,9 @@
   "bin": {
     "xtag": "./cli/xtag.mjs"
   },
+  "scripts": {
+    "test": "node --test tests/regression.test.mjs"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/loqz99156/x-user-tagger.git"

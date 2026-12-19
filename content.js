@@ -451,7 +451,13 @@
     }
 
     const count = viewsMap.get(tweetInfo.id);
-    if (count === undefined) return;
+    if (count === undefined) {
+      // React 虚拟列表可能复用了上一条推文的 DOM 节点：清理残留的旧推文浏览量
+      if (existingSlot && !String(existingSlot.dataset.xtagViewsSig || '').startsWith(`${tweetInfo.id}|`)) {
+        existingSlot.remove();
+      }
+      return;
+    }
 
     const formatted = formatViewCount(count);
     const sig = `${tweetInfo.id}|${count}`;
@@ -494,9 +500,34 @@
     }
   }
 
+  function isHandleBlocked(handle) {
+    if (!handle) return false;
+    const rec = state.users[handle];
+    if (!rec) return false;
+    return Boolean(rec.blocked) || getMatchedBlockedTags(rec).length > 0;
+  }
+
+  function extractReposterHandle(article) {
+    if (!article) return '';
+    const socialCtx = article.querySelector('[data-testid="socialContext"]');
+    if (!socialCtx) return '';
+    const link = socialCtx.closest('a[href^="/"]') || socialCtx.querySelector('a[href^="/"]');
+    if (!link) return '';
+    const href = link.getAttribute('href') || '';
+    const m = href.match(/^\/([A-Za-z0-9_]{1,15})(?:\/)?$/);
+    if (m && !RESERVED_PATHS.has(m[1].toLowerCase())) {
+      return normalizeHandle(m[1]);
+    }
+    return '';
+  }
+
   function applyTweetVisibility(article, handle, displayName, record) {
     const matchedBlocked = getMatchedBlockedTags(record);
-    const isBlocked = Boolean(record && record.blocked) || matchedBlocked.length > 0;
+    const reposterHandle = extractReposterHandle(article);
+    const isBlocked =
+      Boolean(record && record.blocked) ||
+      matchedBlocked.length > 0 ||
+      isHandleBlocked(reposterHandle);
     if (isBlocked) {
       article.setAttribute('data-xtag-hidden', '1');
     } else {
@@ -579,11 +610,14 @@
       }
       const detected = detectMyHandle();
       if (detected && (!state.followScan || state.followScan.myHandle !== detected)) {
-        state.followScan = {
-          ...(state.followScan || { updatedAt: 0, totalScanned: 0, mutualCount: 0, nonMutuals: [] }),
-          myHandle: detected
-        };
-        saveFollowScan(state.followScan);
+        loadState().then((latest) => {
+          const mergedScan = {
+            ...(latest.followScan || { updatedAt: 0, totalScanned: 0, mutualCount: 0, nonMutuals: [], ignoredHandles: [] }),
+            myHandle: detected
+          };
+          state.followScan = mergedScan;
+          saveFollowScan(mergedScan);
+        });
       }
       // 检查是否是从「互关」列表点击单个「取关」跳转过来的个人主页
       checkPendingProfileUnfollow();
@@ -620,7 +654,7 @@
     return (state.followScan && state.followScan.myHandle) || '';
   }
 
-  function persistFollowScanSnapshot() {
+  async function persistFollowScanSnapshot() {
     const myHandle = detectMyHandle();
     const allFollowing = Array.from(followChecker.records.values()).filter((r) => r.isFollowing);
     const mutualCount = allFollowing.filter((r) => r.followsBack).length;
@@ -636,19 +670,21 @@
     if (sig === followChecker.lastSavedSig) return;
     followChecker.lastSavedSig = sig;
 
+    const latest = await loadState();
+    const latestScan = latest.followScan || {};
     const payload = {
-      ...(state.followScan || {}),
+      ...latestScan,
       myHandle,
       updatedAt: Date.now(),
       totalScanned: allFollowing.length,
       mutualCount,
       nonMutuals,
-      ignoredHandles: Array.isArray(state.followScan && state.followScan.ignoredHandles)
-        ? state.followScan.ignoredHandles
+      ignoredHandles: Array.isArray(latestScan.ignoredHandles)
+        ? latestScan.ignoredHandles
         : []
     };
     state.followScan = payload;
-    saveFollowScan(payload);
+    await saveFollowScan(payload);
   }
 
   function isFollowingPage() {
@@ -957,14 +993,17 @@
   let unfollowInProgressHandle = '';
 
   async function removeHandleFromFollowScan(handle) {
-    if (!handle || !state.followScan) return;
-    const prevList = Array.isArray(state.followScan.nonMutuals) ? state.followScan.nonMutuals : [];
+    if (!handle) return;
+    const latest = await loadState();
+    const latestScan = latest.followScan;
+    if (!latestScan) return;
+    const prevList = Array.isArray(latestScan.nonMutuals) ? latestScan.nonMutuals : [];
     const nextList = prevList.filter((r) => normalizeHandle(r.handle) !== handle);
     const removed = prevList.length !== nextList.length;
     state.followScan = {
-      ...state.followScan,
+      ...latestScan,
       nonMutuals: nextList,
-      totalScanned: removed ? Math.max(0, (state.followScan.totalScanned || 0) - 1) : (state.followScan.totalScanned || 0),
+      totalScanned: removed ? Math.max(0, (latestScan.totalScanned || 0) - 1) : (latestScan.totalScanned || 0),
       pendingUnfollow: null
     };
     await saveFollowScan(state.followScan);
@@ -1300,12 +1339,17 @@
             const targetTag = selectedTags.find((t) => t.label === activeTagLabel);
             if (targetTag) {
               targetTag.color = selectedColor;
-              const preset = state.presets.find((p) => p.label === activeTagLabel);
+              const latest = await loadState();
+              const latestPresets = Array.isArray(latest.presets) ? latest.presets : state.presets;
+              const preset = latestPresets.find((p) => p.label === activeTagLabel);
               if (preset && preset.color !== selectedColor) {
-                state.presets = state.presets.map((p) =>
+                const updatedPresets = latestPresets.map((p) =>
                   p.label === activeTagLabel ? { ...p, color: selectedColor } : p
                 );
-                await savePresets(state.presets);
+                const ok = await savePresets(updatedPresets);
+                if (ok) {
+                  state.presets = updatedPresets;
+                }
               }
               renderPopover();
               return;
@@ -1325,16 +1369,22 @@
           selectedTags.push({ label, color: selectedColor });
         }
         activeTagLabel = label;
-        // 自动沉淀到常用预设，方便下次一键选用
-        if (!state.presets.some((p) => p.label === label)) {
-          state.presets = [
-            ...state.presets,
+        // 自动沉淀到常用预设，方便下次一键选用（先合并最新存储避免覆盖其他标签页）
+        const latest = await loadState();
+        const latestPresets = Array.isArray(latest.presets) ? latest.presets : state.presets;
+        if (!latestPresets.some((p) => p.label === label)) {
+          const updatedPresets = [
+            ...latestPresets,
             { id: 'preset_' + Date.now(), label, color: selectedColor }
           ];
-          const ok = await savePresets(state.presets);
-          if (!ok) {
+          const ok = await savePresets(updatedPresets);
+          if (ok) {
+            state.presets = updatedPresets;
+          } else {
             showToast('插件刚更新过，请先刷新当前 X 页面后再操作');
           }
+        } else {
+          state.presets = latestPresets;
         }
         renderPopover();
       };
@@ -1351,11 +1401,16 @@
       if (clearBtn) {
         clearBtn.addEventListener('click', async () => {
           closePopover();
-          const nextUsers = { ...state.users };
-          delete nextUsers[handle];
-          state.users = nextUsers;
           try {
-            await saveUsers(state.users);
+            const latest = await loadState();
+            const nextUsers = { ...(latest.users || {}) };
+            delete nextUsers[handle];
+            const ok = await saveUsers(nextUsers);
+            if (!ok) {
+              showToast('插件刚更新过，请先刷新当前 X 页面后再操作');
+              return;
+            }
+            state.users = nextUsers;
           } finally {
             scheduleScan();
           }
@@ -1370,27 +1425,31 @@
 
       const persistDraft = async (draft, markOfficialBlocked = false) => {
         const { note, blocked, pendingCustom } = draft;
-        const officialBlocked = markOfficialBlocked || Boolean(existing.officialBlocked);
+        const latest = await loadState();
+        const latestExisting = (latest.users && latest.users[handle]) || existing;
+        const officialBlocked = markOfficialBlocked || Boolean(latestExisting && latestExisting.officialBlocked);
 
         if (pendingCustom && !selectedTags.some((t) => t.label === pendingCustom)) {
           selectedTags.push({ label: pendingCustom, color: selectedColor });
-          if (!state.presets.some((p) => p.label === pendingCustom)) {
-            state.presets = [
-              ...state.presets,
+          const latestPresets = Array.isArray(latest.presets) ? latest.presets : state.presets;
+          if (!latestPresets.some((p) => p.label === pendingCustom)) {
+            const updatedPresets = [
+              ...latestPresets,
               { id: 'preset_' + Date.now(), label: pendingCustom, color: selectedColor }
             ];
-            await savePresets(state.presets);
+            if (await savePresets(updatedPresets)) {
+              state.presets = updatedPresets;
+            }
           }
         }
 
-        const latest = await loadState();
         const nextUsers = { ...(latest.users || {}) };
         if (selectedTags.length === 0 && !note && !blocked && !officialBlocked) {
           delete nextUsers[handle];
         } else {
           nextUsers[handle] = {
             handle,
-            displayName: displayName || existing.displayName || '@' + handle,
+            displayName: displayName || latestExisting.displayName || '@' + handle,
             tags: selectedTags,
             note,
             blocked,
@@ -1418,16 +1477,25 @@
       }
 
       popover.querySelector('#xtag-local-block-btn').addEventListener('click', async () => {
+        const prevBlocked = isLocalBlocked;
         isLocalBlocked = !isLocalBlocked;
         const draft = readDraft();
         if (isLocalBlocked) {
           closePopover();
-          await persistDraft(draft, false);
-          showToast(`已本地屏蔽 @${handle}`);
+          const ok = await persistDraft(draft, false);
+          if (ok) {
+            showToast(`已本地屏蔽 @${handle}`);
+          } else {
+            isLocalBlocked = prevBlocked;
+          }
         } else {
-          await persistDraft(draft, false);
-          renderPopover();
-          showToast(`已取消本地屏蔽 @${handle}`);
+          const ok = await persistDraft(draft, false);
+          if (ok) {
+            renderPopover();
+            showToast(`已取消本地屏蔽 @${handle}`);
+          } else {
+            isLocalBlocked = prevBlocked;
+          }
         }
         scheduleScan();
       });
@@ -1585,10 +1653,11 @@
     // 被动监听用户在 X 页面上点击「已屏蔽 / 取消屏蔽」按钮，自动同步清除本地 officialBlocked 状态
     const clearOfficialBlockedForHandle = async (handle) => {
       if (!handle) return;
-      const user = state.users[handle];
+      const latest = await loadState();
+      const nextUsers = { ...(latest.users || {}) };
+      const user = nextUsers[handle];
       if (!user || !user.officialBlocked) return;
 
-      const nextUsers = { ...state.users };
       if ((!user.tags || user.tags.length === 0) && !user.note && !user.blocked) {
         delete nextUsers[handle];
       } else {
@@ -1598,8 +1667,10 @@
           updatedAt: Date.now()
         };
       }
-      state.users = nextUsers;
-      await saveUsers(state.users);
+      const ok = await saveUsers(nextUsers);
+      if (ok) {
+        state.users = nextUsers;
+      }
       scheduleScan();
     };
 
@@ -1607,6 +1678,7 @@
     document.addEventListener('click', (e) => {
       const target = e.target && e.target.closest ? e.target.closest('button, [role="menuitem"]') : null;
       if (!target) return;
+      if (target.closest('.xtag-popover, .xtag-follow-bar, .xtag-follow-modal')) return;
 
       const testId = target.getAttribute('data-testid') || '';
       const text = (target.textContent || '').trim();
@@ -1672,6 +1744,7 @@
       if (changes[STORAGE_KEYS.SETTINGS]) {
         const raw = changes[STORAGE_KEYS.SETTINGS].newValue || {};
         state.settings = {
+          ...raw,
           blockedTags: Array.isArray(raw.blockedTags) ? raw.blockedTags : [],
           showViews: raw.showViews !== false
         };
