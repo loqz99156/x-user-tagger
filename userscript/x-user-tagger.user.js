@@ -280,7 +280,9 @@
       font-weight: 700;
     }
 
+    article[data-testid="tweet"][data-xtag-hidden="1"],
     article[data-testid="tweet"].xtag-tweet-hidden,
+    [data-testid="UserCell"][data-xtag-hidden="1"],
     [data-testid="UserCell"].xtag-cell-hidden {
       display: none !important;
     }
@@ -943,9 +945,11 @@
     const record = state.users[handle];
     const isBlocked = Boolean(record && record.blocked) || getMatchedBlockedTags(record).length > 0;
     if (isMainTweetHeader && article) {
-      article.classList.toggle('xtag-tweet-hidden', isBlocked);
+      if (isBlocked) article.setAttribute('data-xtag-hidden', '1');
+      else article.removeAttribute('data-xtag-hidden');
     } else if (mode === 'cell') {
-      container.classList.toggle('xtag-cell-hidden', isBlocked);
+      if (isBlocked) container.setAttribute('data-xtag-hidden', '1');
+      else container.removeAttribute('data-xtag-hidden');
     }
   }
 
