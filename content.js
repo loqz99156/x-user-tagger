@@ -401,7 +401,11 @@
   function applyUserCellVisibility(cell, handle, record) {
     const matchedBlocked = getMatchedBlockedTags(record);
     const isBlocked = Boolean(record && record.blocked) || matchedBlocked.length > 0;
-    cell.classList.toggle('xtag-cell-hidden', isBlocked);
+    if (isBlocked) {
+      cell.setAttribute('data-xtag-hidden', '1');
+    } else {
+      cell.removeAttribute('data-xtag-hidden');
+    }
   }
 
   function formatViewCount(num) {
@@ -493,7 +497,11 @@
   function applyTweetVisibility(article, handle, displayName, record) {
     const matchedBlocked = getMatchedBlockedTags(record);
     const isBlocked = Boolean(record && record.blocked) || matchedBlocked.length > 0;
-    article.classList.toggle('xtag-tweet-hidden', isBlocked);
+    if (isBlocked) {
+      article.setAttribute('data-xtag-hidden', '1');
+    } else {
+      article.removeAttribute('data-xtag-hidden');
+    }
   }
 
   function processContainer(container, mode) {
@@ -1375,7 +1383,8 @@
           }
         }
 
-        const nextUsers = { ...state.users };
+        const latest = await loadState();
+        const nextUsers = { ...(latest.users || {}) };
         if (selectedTags.length === 0 && !note && !blocked && !officialBlocked) {
           delete nextUsers[handle];
         } else {
@@ -1390,11 +1399,13 @@
           };
         }
 
-        state.users = nextUsers;
-        const ok = await saveUsers(state.users);
+        const ok = await saveUsers(nextUsers);
         if (!ok) {
           showToast('插件刚更新过，请先刷新当前 X 页面后再保存');
+          return false;
         }
+        state.users = nextUsers;
+        return true;
       };
 
       const starPostBtn = popover.querySelector('#xtag-star-post-btn');
