@@ -439,9 +439,9 @@
       return;
     }
 
-    // 如果 X 原生已经显示了带数字的浏览量入口，不重复注入
-    const nativeAnalytics = actionBar.querySelector('a[href*="/analytics"]');
-    if (nativeAnalytics && nativeAnalytics.offsetParent !== null && /\d/.test(nativeAnalytics.textContent || '')) {
+    // 如果 X 原生已经显示了带数字的浏览量入口，不重复注入（排除插件自身节点）
+    const nativeAnalytics = actionBar.querySelector('a[href*="/analytics"]:not(.xtag-views-inner)');
+    if (nativeAnalytics && !nativeAnalytics.closest('.xtag-views-slot') && nativeAnalytics.offsetParent !== null && /\d/.test(nativeAnalytics.textContent || '')) {
       if (existingSlot) existingSlot.remove();
       return;
     }
@@ -470,21 +470,20 @@
     }
 
     slot.dataset.xtagViewsSig = sig;
-    const analyticsHref = `/${encodeURIComponent(tweetInfo.handle)}/status/${encodeURIComponent(tweetInfo.id)}/analytics`;
     slot.innerHTML = `
-      <a class="xtag-views-inner" href="${analyticsHref}" aria-label="浏览量 ${count}" title="浏览量：${count.toLocaleString('en-US')}">
+      <span class="xtag-views-inner" role="text" aria-label="浏览量 ${count}" title="浏览量：${count.toLocaleString('en-US')}">
         <svg viewBox="0 0 24 24" aria-hidden="true" class="xtag-views-icon">
           <path d="M8.75 21V3h2v18h-2zM18 21V8.5h2V21h-2zM4 21l.004-10h2L6 21H4zm9.248 0v-7h2v7h-2z"></path>
         </svg>
         <span class="xtag-views-count">${escapeHtml(formatted)}</span>
-      </a>
+      </span>
     `;
 
-    const link = slot.querySelector('.xtag-views-inner');
-    if (link) {
-      link.addEventListener('pointerdown', (e) => e.stopPropagation());
-      link.addEventListener('mousedown', (e) => e.stopPropagation());
-      link.addEventListener('click', (e) => {
+    const inner = slot.querySelector('.xtag-views-inner');
+    if (inner) {
+      inner.addEventListener('pointerdown', (e) => e.stopPropagation());
+      inner.addEventListener('mousedown', (e) => e.stopPropagation());
+      inner.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
       });
