@@ -8,12 +8,30 @@
     return typeof url === 'string' && url.includes('/graphql/');
   }
 
+  // 跳过与推文 ID / views 无关的庞大子树，避免遍历截断并大幅提速
+  const SKIP_KEYS = new Set([
+    'user_results',
+    'entities',
+    'extended_entities',
+    'card',
+    'clientEventInfo',
+    'feedbackInfo',
+    'socialContext',
+    'quick_promote_eligibility',
+    'edit_control',
+    'unmention_data',
+    'birdwatch_pivot',
+    'grok_analysis_button',
+    'note_tweet',
+    'article'
+  ]);
+
   function extractViewsFromJson(root) {
     const found = Object.create(null);
     let count = 0;
     const stack = [root];
     let steps = 0;
-    const MAX_STEPS = 80000;
+    const MAX_STEPS = 500000;
 
     while (stack.length > 0 && steps < MAX_STEPS) {
       steps++;
@@ -52,7 +70,9 @@
 
       const keys = Object.keys(node);
       for (let i = 0; i < keys.length; i++) {
-        const val = node[keys[i]];
+        const k = keys[i];
+        if (SKIP_KEYS.has(k)) continue;
+        const val = node[k];
         if (val && typeof val === 'object') {
           stack.push(val);
         }
