@@ -32,6 +32,7 @@
 
   const DEFAULT_SETTINGS = {
     blockedTags: [],
+    showViews: true,
     autoBackup: { ...DEFAULT_AUTO_BACKUP }
   };
 
@@ -162,6 +163,7 @@
               : {};
             const settings = {
               blockedTags: Array.isArray(rawSettings.blockedTags) ? rawSettings.blockedTags : [],
+              showViews: rawSettings.showViews !== false,
               autoBackup: {
                 enabled: Boolean(rawAuto.enabled),
                 frequency: ['daily', 'every3days', 'weekly'].includes(rawAuto.frequency) ? rawAuto.frequency : 'daily',

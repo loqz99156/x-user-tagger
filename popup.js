@@ -71,6 +71,7 @@
   const autoBackupOverwriteEl = document.getElementById('auto-backup-overwrite');
   const autoBackupNowBtn = document.getElementById('auto-backup-now-btn');
   const autoBackupMetaEl = document.getElementById('auto-backup-meta');
+  const showViewsCheckbox = document.getElementById('show-views-checkbox');
 
   function switchTab(target) {
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === target));
@@ -848,6 +849,9 @@
     autoBackupFreqEl.value = ab.frequency || 'daily';
     autoBackupTimeEl.value = ab.time || '09:00';
     autoBackupOverwriteEl.checked = ab.overwrite !== false;
+    if (showViewsCheckbox) {
+      showViewsCheckbox.checked = !state.settings || state.settings.showViews !== false;
+    }
 
     const updateMeta = (scheduledTime) => {
       const lines = [];
@@ -897,6 +901,15 @@
   autoBackupFreqEl.addEventListener('change', saveAutoBackupFromUI);
   autoBackupTimeEl.addEventListener('change', saveAutoBackupFromUI);
   autoBackupOverwriteEl.addEventListener('change', saveAutoBackupFromUI);
+  if (showViewsCheckbox) {
+    showViewsCheckbox.addEventListener('change', async () => {
+      state.settings = {
+        ...(state.settings || { blockedTags: [] }),
+        showViews: Boolean(showViewsCheckbox.checked)
+      };
+      await saveSettings(state.settings);
+    });
+  }
 
   autoBackupNowBtn.addEventListener('click', () => {
     autoBackupNowBtn.disabled = true;

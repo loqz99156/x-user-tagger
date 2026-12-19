@@ -25,10 +25,14 @@
     users: {},
     presets: [],
     settings: {
-      blockedTags: []
+      blockedTags: [],
+      showViews: true
     },
     posts: {}
   };
+
+  // 来自页面自身 GraphQL 响应的推文浏览量缓存：tweetId -> count
+  const viewsMap = new Map();
 
   let scanScheduled = false;
   let activePopoverCleanup = null;
@@ -400,6 +404,93 @@
     cell.classList.toggle('xtag-cell-hidden', isBlocked);
   }
 
+  function formatViewCount(num) {
+    if (!Number.isFinite(num) || num < 0) return '';
+    const isZh = (document.documentElement.lang || '').toLowerCase().startsWith('zh') ||
+      (navigator.language || '').toLowerCase().startsWith('zh');
+    if (isZh) {
+      if (num >= 1e8) return `${(num / 1e8).toFixed(1).replace(/\.0$/, '')}亿`;
+      if (num >= 1e4) return `${(num / 1e4).toFixed(1).replace(/\.0$/, '')}万`;
+      return num.toLocaleString('en-US');
+    }
+    if (num >= 1e6) return `${(num / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+    if (num >= 1e3) return `${(num / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+    return String(num);
+  }
+
+  function renderTweetViews(article, tweetInfo) {
+    if (!article || !tweetInfo || !tweetInfo.id) return;
+
+    const groups = article.querySelectorAll('[role="group"]');
+    let actionBar = null;
+    for (const g of groups) {
+      if (g.closest('article[data-testid="tweet"]') !== article) continue;
+      if (g.querySelector('[data-testid="reply"], [data-testid="like"], [data-testid="unlike"]')) {
+        actionBar = g;
+        break;
+      }
+    }
+    if (!actionBar) return;
+
+    const existingSlot = actionBar.querySelector(':scope > .xtag-views-slot');
+    const showViews = !state.settings || state.settings.showViews !== false;
+    if (!showViews) {
+      if (existingSlot) existingSlot.remove();
+      return;
+    }
+
+    // 如果 X 原生已经显示了带数字的浏览量入口，不重复注入
+    const nativeAnalytics = actionBar.querySelector('a[href*="/analytics"]');
+    if (nativeAnalytics && nativeAnalytics.offsetParent !== null && /\d/.test(nativeAnalytics.textContent || '')) {
+      if (existingSlot) existingSlot.remove();
+      return;
+    }
+
+    const count = viewsMap.get(tweetInfo.id);
+    if (count === undefined) return;
+
+    const formatted = formatViewCount(count);
+    const sig = `${tweetInfo.id}|${count}`;
+    if (existingSlot && existingSlot.dataset.xtagViewsSig === sig) return;
+
+    let slot = existingSlot;
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.className = 'xtag-views-slot';
+      const likeBtn = actionBar.querySelector('[data-testid="like"], [data-testid="unlike"]');
+      let likeChild = likeBtn;
+      while (likeChild && likeChild.parentElement !== actionBar) {
+        likeChild = likeChild.parentElement;
+      }
+      if (likeChild && likeChild.parentElement === actionBar) {
+        actionBar.insertBefore(slot, likeChild.nextSibling);
+      } else {
+        actionBar.appendChild(slot);
+      }
+    }
+
+    slot.dataset.xtagViewsSig = sig;
+    const analyticsHref = `/${encodeURIComponent(tweetInfo.handle)}/status/${encodeURIComponent(tweetInfo.id)}/analytics`;
+    slot.innerHTML = `
+      <a class="xtag-views-inner" href="${analyticsHref}" aria-label="浏览量 ${count}" title="浏览量：${count.toLocaleString('en-US')}">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="xtag-views-icon">
+          <path d="M8.75 21V3h2v18h-2zM18 21V8.5h2V21h-2zM4 21l.004-10h2L6 21H4zm9.248 0v-7h2v7h-2z"></path>
+        </svg>
+        <span class="xtag-views-count">${escapeHtml(formatted)}</span>
+      </a>
+    `;
+
+    const link = slot.querySelector('.xtag-views-inner');
+    if (link) {
+      link.addEventListener('pointerdown', (e) => e.stopPropagation());
+      link.addEventListener('mousedown', (e) => e.stopPropagation());
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+    }
+  }
+
   function applyTweetVisibility(article, handle, displayName, record) {
     const matchedBlocked = getMatchedBlockedTags(record);
     const isBlocked = Boolean(record && record.blocked) || matchedBlocked.length > 0;
@@ -439,6 +530,11 @@
 
     const tweetInfo = isMainTweetHeader && article ? extractTweetInfo(article, handle, displayName) : null;
     buildWrapContent(wrap, handle, displayName, tweetInfo);
+
+    // 恢复时间线推文浏览量显示（来自页面自身 GraphQL 响应）
+    if (isMainTweetHeader && article && tweetInfo) {
+      renderTweetViews(article, tweetInfo);
+    }
 
     // 处理屏蔽逻辑（按博主生效：推文、回复及用户推荐列表均同步生效）
     const record = state.users[handle];
@@ -1429,6 +1525,21 @@
   }
 
   async function init() {
+    // 监听来自 views-hook.js（MAIN world）旁路解析的 GraphQL 浏览量数据
+    window.addEventListener('xtag-views-data', (e) => {
+      const data = e && e.detail;
+      if (!data || typeof data !== 'object') return;
+      let changed = false;
+      for (const [id, num] of Object.entries(data)) {
+        if (typeof num === 'number' && viewsMap.get(id) !== num) {
+          viewsMap.set(id, num);
+          changed = true;
+        }
+      }
+      if (changed) scheduleScan();
+    });
+    window.dispatchEvent(new CustomEvent('xtag-views-request-sync'));
+
     state = await loadState();
     scheduleScan();
 
@@ -1551,7 +1662,8 @@
       if (changes[STORAGE_KEYS.SETTINGS]) {
         const raw = changes[STORAGE_KEYS.SETTINGS].newValue || {};
         state.settings = {
-          blockedTags: Array.isArray(raw.blockedTags) ? raw.blockedTags : []
+          blockedTags: Array.isArray(raw.blockedTags) ? raw.blockedTags : [],
+          showViews: raw.showViews !== false
         };
         scheduleScan();
       }

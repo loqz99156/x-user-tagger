@@ -1,0 +1,119 @@
+// 运行在页面 MAIN world（document_start）：仅被动旁路读取 X 自身发起的 GraphQL 响应中的 views.count
+// 不修改任何请求、不发任何额外网络请求
+(function () {
+  if (window.__xtagViewsHookInstalled) return;
+  window.__xtagViewsHookInstalled = true;
+
+  function isGraphqlUrl(url) {
+    return typeof url === 'string' && url.includes('/i/api/graphql/');
+  }
+
+  function extractViewsFromJson(root) {
+    const found = Object.create(null);
+    let count = 0;
+    const stack = [root];
+    let steps = 0;
+    const MAX_STEPS = 80000;
+
+    while (stack.length > 0 && steps < MAX_STEPS) {
+      steps++;
+      const node = stack.pop();
+      if (!node || typeof node !== 'object') continue;
+
+      if (Array.isArray(node)) {
+        for (let i = 0; i < node.length; i++) {
+          const item = node[i];
+          if (item && typeof item === 'object') stack.push(item);
+        }
+        continue;
+      }
+
+      // 匹配推文对象：{ rest_id: "12345...", views: { count: "6789" } }
+      if (
+        typeof node.rest_id === 'string' &&
+        /^\d{5,}$/.test(node.rest_id) &&
+        node.views &&
+        typeof node.views === 'object' &&
+        node.views.count !== undefined &&
+        node.views.count !== null
+      ) {
+        const num = Number(node.views.count);
+        if (Number.isFinite(num) && num >= 0) {
+          found[node.rest_id] = num;
+          count++;
+        }
+      }
+
+      const keys = Object.keys(node);
+      for (let i = 0; i < keys.length; i++) {
+        const val = node[keys[i]];
+        if (val && typeof val === 'object') {
+          stack.push(val);
+        }
+      }
+    }
+
+    return count > 0 ? found : null;
+  }
+
+  const viewsCache = Object.create(null);
+
+  function emitViews(text) {
+    if (!text || !text.includes('"views"') || !text.includes('"rest_id"')) return;
+    try {
+      const data = JSON.parse(text);
+      const views = extractViewsFromJson(data);
+      if (views) {
+        Object.assign(viewsCache, views);
+        window.dispatchEvent(new CustomEvent('xtag-views-data', { detail: views }));
+      }
+    } catch (_) {}
+  }
+
+  // content.js 就绪后主动请求一次历史缓存，确保首屏推文不漏数据
+  window.addEventListener('xtag-views-request-sync', () => {
+    if (Object.keys(viewsCache).length > 0) {
+      window.dispatchEvent(new CustomEvent('xtag-views-data', { detail: { ...viewsCache } }));
+    }
+  });
+
+  // 1. 旁路监听 window.fetch
+  const origFetch = window.fetch;
+  if (typeof origFetch === 'function') {
+    window.fetch = function (...args) {
+      const req = args[0];
+      const url = typeof req === 'string' ? req : (req && req.url ? req.url : '');
+      const promise = origFetch.apply(this, args);
+      if (isGraphqlUrl(url) && promise && typeof promise.then === 'function') {
+        promise.then((res) => {
+          try {
+            if (res && res.ok && typeof res.clone === 'function') {
+              res.clone().text().then(emitViews).catch(() => {});
+            }
+          } catch (_) {}
+        }).catch(() => {});
+      }
+      return promise;
+    };
+  }
+
+  // 2. 旁路监听 XMLHttpRequest
+  const origOpen = XMLHttpRequest.prototype.open;
+  const origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+    this.__xtagUrl = typeof url === 'string' ? url : '';
+    return origOpen.call(this, method, url, ...rest);
+  };
+  XMLHttpRequest.prototype.send = function (...args) {
+    if (isGraphqlUrl(this.__xtagUrl)) {
+      this.addEventListener('load', function () {
+        try {
+          if (this.status >= 200 && this.status < 300 && (this.responseType === '' || this.responseType === 'text')) {
+            emitViews(this.responseText);
+          }
+        } catch (_) {}
+      });
+    }
+    return origSend.apply(this, args);
+  };
+})();

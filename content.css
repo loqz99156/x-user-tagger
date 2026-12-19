@@ -121,6 +121,48 @@ article[data-testid="tweet"]:hover .xtag-add-btn,
   font-weight: 700;
 }
 
+/* 恢复显示推文浏览量（与 X 原生操作栏对齐） */
+.xtag-views-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+}
+
+.xtag-views-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgb(113, 118, 123);
+  font-size: 13px;
+  line-height: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  text-decoration: none;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border-radius: 9999px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+  user-select: none;
+}
+
+.xtag-views-inner:hover {
+  color: rgb(29, 155, 240);
+  background: rgba(29, 155, 240, 0.1);
+}
+
+.xtag-views-icon {
+  width: 18.75px;
+  height: 18.75px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+.xtag-views-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .xtag-btn-star-post {
   width: 100%;
   border-radius: 9px;
