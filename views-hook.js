@@ -5,7 +5,7 @@
   window.__xtagViewsHookInstalled = true;
 
   function isGraphqlUrl(url) {
-    return typeof url === 'string' && url.includes('/i/api/graphql/');
+    return typeof url === 'string' && url.includes('/graphql/');
   }
 
   function extractViewsFromJson(root) {
@@ -28,10 +28,16 @@
         continue;
       }
 
-      // 匹配推文对象：{ rest_id: "12345...", views: { count: "6789" } }
+      // 匹配推文对象：{ rest_id: "12345...", views: { count: "6789" } } 或 legacy.id_str
+      const tweetId =
+        (typeof node.rest_id === 'string' && /^\d{5,}$/.test(node.rest_id))
+          ? node.rest_id
+          : (node.legacy && typeof node.legacy.id_str === 'string' && /^\d{5,}$/.test(node.legacy.id_str))
+            ? node.legacy.id_str
+            : '';
+
       if (
-        typeof node.rest_id === 'string' &&
-        /^\d{5,}$/.test(node.rest_id) &&
+        tweetId &&
         node.views &&
         typeof node.views === 'object' &&
         node.views.count !== undefined &&
@@ -39,7 +45,7 @@
       ) {
         const num = Number(node.views.count);
         if (Number.isFinite(num) && num >= 0) {
-          found[node.rest_id] = num;
+          found[tweetId] = num;
           count++;
         }
       }
@@ -59,7 +65,7 @@
   const viewsCache = Object.create(null);
 
   function emitViews(text) {
-    if (!text || !text.includes('"views"') || !text.includes('"rest_id"')) return;
+    if (!text || !text.includes('"views"')) return;
     try {
       const data = JSON.parse(text);
       const views = extractViewsFromJson(data);
@@ -82,7 +88,9 @@
   if (typeof origFetch === 'function') {
     window.fetch = function (...args) {
       const req = args[0];
-      const url = typeof req === 'string' ? req : (req && req.url ? req.url : '');
+      const url = typeof req === 'string'
+        ? req
+        : (req && typeof req.url === 'string' ? req.url : String(req || ''));
       const promise = origFetch.apply(this, args);
       if (isGraphqlUrl(url) && promise && typeof promise.then === 'function') {
         promise.then((res) => {
@@ -101,7 +109,7 @@
   const origOpen = XMLHttpRequest.prototype.open;
   const origSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (method, url, ...rest) {
-    this.__xtagUrl = typeof url === 'string' ? url : '';
+    this.__xtagUrl = typeof url === 'string' ? url : String(url || '');
     return origOpen.call(this, method, url, ...rest);
   };
   XMLHttpRequest.prototype.send = function (...args) {
